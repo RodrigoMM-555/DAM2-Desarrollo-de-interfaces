@@ -1,56 +1,23 @@
 /* =========================================================
-   rocodrigo | Creador de plantillas · mis plantillas
-   Guardar, cargar y borrar plantillas en el navegador
-   (localStorage) y exportar el CSS (copiar o descargar).
+   rocodrigo | Creador de identidades · guardar y exportar
+   Plantillas del navegador (localStorage), importación de
+   JSON y exportación en varios formatos.
    ========================================================= */
 "use strict";
 
 /* =========================================================
-   1. Datos y elementos de la página
+   1. Elementos de la página
    ========================================================= */
+// Es la misma clave de la versión 1: las plantillas antiguas siguen apareciendo
 const CLAVE_ALMACEN = "rocodrigo-plantillas";
 
-// La plantilla rocodrigo son los valores del HTML (se recupera con reset).
-// La neutra se define aquí.
-const PLANTILLA_NEUTRA = {
-  "color-fondo": "#FFFFFF",
-  "color-superficie": "#F3F4F6",
-  "color-texto": "#1F2328",
-  "color-secundario": "#57606A",
-  "color-enlace": "#0B57D0",
-  "boton-fondo": "#0B57D0",
-  "boton-texto": "#FFFFFF",
-  "boton-hover": "#0842A0",
-  "boton-active": "#062E6F",
-  "boton-deshabilitado-fondo": "#E5E7EB",
-  "boton-deshabilitado-texto": "#57606A",
-  "campo-fondo": "#FFFFFF",
-  "campo-borde": "#6E7781",
-  "campo-borde-hover": "#1F2328",
-  "color-error": "#B3261E",
-  "color-exito": "#1A7F37",
-  "foco-color": "#0B57D0",
-  "foco-grosor": 2,
-  "foco-separacion": 2,
-  "fuente": "system-ui, sans-serif",
-  "tamano-base": 16,
-  "tamano-pequeno": 14,
-  "tamano-h1": 32,
-  "tamano-h2": 24,
-  "interlineado": 1.5,
-  "peso-titulos": "700",
-  "radio": 4,
-  "borde-grosor": 1,
-  "boton-relleno-v": 8,
-  "boton-relleno-h": 16,
-  "enlace-subrayado": true
-};
-
-const formularioGuardar = document.getElementById("formulario-guardar");
 const campoNombre = document.getElementById("nombre-plantilla");
 const listaPlantillas = document.getElementById("lista-plantillas");
 const grupoGuardadas = document.getElementById("grupo-guardadas");
 const botonBorrar = document.getElementById("borrar-plantilla");
+const campoImportar = document.getElementById("importar-json");
+const listaFormatos = document.getElementById("formato-exportar");
+const codigoExportar = document.getElementById("codigo-exportar");
 
 /* =========================================================
    2. localStorage: { "nombre": plantilla, ... } en formato JSON
@@ -59,13 +26,14 @@ const botonBorrar = document.getElementById("borrar-plantilla");
 /** Lee las plantillas guardadas. Si no hay o están dañadas, devuelve {}. */
 function leerGuardadas() {
   try {
-    return JSON.parse(localStorage.getItem(CLAVE_ALMACEN)) || {};
+    const guardadas = JSON.parse(localStorage.getItem(CLAVE_ALMACEN));
+    return esObjeto(guardadas) ? guardadas : {};
   } catch {
     return {};
   }
 }
 
-/** Guarda todas las plantillas. Devuelve false si el navegador no lo permite. */
+/** Guarda todas las plantillas. Devuelve false si no hay espacio o no está permitido. */
 function escribirGuardadas(guardadas) {
   try {
     localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(guardadas));
@@ -75,28 +43,33 @@ function escribirGuardadas(guardadas) {
   }
 }
 
-/* =========================================================
-   3. Lista de plantillas
-   Valores de las opciones: "partida:rocodrigo", "partida:neutra"
-   o "guardada:<nombre>".
-   ========================================================= */
-
-/** Mensaje de confirmación visible y anunciado (role="status"). */
-function anunciar(mensaje) {
-  document.getElementById("estado-plantillas").textContent = mensaje;
-}
-
 /** Nombre de una plantilla guardada a partir del valor de su opción. */
 function nombreGuardada(valor) {
   return valor.replace("guardada:", "");
 }
+
+/**
+ * Plantilla de una opción: "partida:<id>" o "guardada:<nombre>".
+ * Convierte las de la versión 1. Devuelve null si está dañada.
+ */
+function obtenerPlantilla(valor) {
+  if (valor.startsWith("partida:")) {
+    return crearPlantilla(PLANTILLAS_PARTIDA[valor.replace("partida:", "")].valores);
+  }
+  const resultado = normalizarPlantilla(leerGuardadas()[nombreGuardada(valor)]);
+  return resultado === null ? null : resultado.plantilla;
+}
+
+/* =========================================================
+   3. Lista de plantillas
+   ========================================================= */
 
 /** "Borrar" solo se puede usar con plantillas guardadas, no con las de partida. */
 function actualizarBotonBorrar() {
   botonBorrar.disabled = !listaPlantillas.value.startsWith("guardada:");
 }
 
-/** Vuelve a pintar el grupo "Mis plantillas" del desplegable. */
+/** Vuelve a pintar las plantillas guardadas en todos los desplegables. */
 function pintarLista(valorSeleccionado) {
   const nombres = Object.keys(leerGuardadas());
   if (nombres.length === 0) {
@@ -111,10 +84,11 @@ function pintarLista(valorSeleccionado) {
     listaPlantillas.value = valorSeleccionado;
   }
   actualizarBotonBorrar();
+  pintarListasComparar();
 }
 
 /* =========================================================
-   4. Acciones
+   4. Guardar, cargar, borrar e importar
    ========================================================= */
 
 /** Al pulsar "Guardar plantilla". */
@@ -129,7 +103,7 @@ function guardarPlantilla(evento) {
   }
   limpiarError(campoNombre);
 
-  if (!validarEditor()) {
+  if (!validarFormulario(estado.modo)) {
     anunciar("No se ha guardado: corrige primero los errores del editor.");
     return;
   }
@@ -138,10 +112,11 @@ function guardarPlantilla(evento) {
   if (Object.hasOwn(guardadas, nombre) && !confirm("Ya existe una plantilla llamada «" + nombre + "». ¿Quieres sustituirla?")) {
     return;
   }
-  guardadas[nombre] = leerPlantilla();
+  guardadas[nombre] = estado.plantilla;
 
   if (!escribirGuardadas(guardadas)) {
-    anunciar("No se ha podido guardar: este navegador no permite guardar datos.");
+    anunciar("No se ha podido guardar: no queda espacio o el navegador no lo permite. " +
+      "Usa logotipos más pequeños o exporta la plantilla en JSON.");
     return;
   }
   pintarLista("guardada:" + nombre);
@@ -151,17 +126,15 @@ function guardarPlantilla(evento) {
 /** Al pulsar "Cargar". */
 function cargarPlantilla() {
   const valor = listaPlantillas.value;
-  if (valor === "partida:rocodrigo") {
-    restablecerEditor();
-    campoNombre.value = "";
-  } else if (valor === "partida:neutra") {
-    aplicarPlantilla(PLANTILLA_NEUTRA);
-    campoNombre.value = "";
-  } else {
-    aplicarPlantilla(leerGuardadas()[nombreGuardada(valor)]);
-    campoNombre.value = nombreGuardada(valor);   // para volver a guardarla con cambios
+  const titulo = listaPlantillas.selectedOptions[0].textContent;
+  const plantilla = obtenerPlantilla(valor);
+  if (plantilla === null) {
+    anunciar("No se ha podido cargar «" + titulo + "»: sus datos están dañados.");
+    return;
   }
-  anunciar("Plantilla «" + listaPlantillas.selectedOptions[0].textContent + "» cargada.");
+  // Con una guardada se rellena su nombre, para volver a guardarla con cambios
+  campoNombre.value = valor.startsWith("guardada:") ? nombreGuardada(valor) : "";
+  abrirPlantilla(plantilla, "Plantilla «" + titulo + "» cargada.");
 }
 
 /** Al pulsar "Borrar": pide confirmación antes. */
@@ -172,56 +145,132 @@ function borrarPlantilla() {
   }
   const guardadas = leerGuardadas();
   delete guardadas[nombre];
-  escribirGuardadas(guardadas);
+  if (!escribirGuardadas(guardadas)) {
+    anunciar("No se ha podido borrar: el navegador no lo permite.");
+    return;
+  }
   pintarLista("partida:rocodrigo");
   anunciar("Plantilla «" + nombre + "» borrada.");
   listaPlantillas.focus();   // el botón Borrar queda deshabilitado: el foco no se pierde
 }
 
+/** Carga en el editor una plantilla de un archivo JSON. */
+function importarJson() {
+  const archivo = campoImportar.files[0];
+  if (archivo === undefined) {
+    return;
+  }
+  const lector = new FileReader();
+  lector.onload = () => {
+    let datos = null;
+    try {
+      datos = JSON.parse(lector.result);
+    } catch {
+      // Si no es JSON, datos sigue siendo null y se muestra el error de abajo
+    }
+    const resultado = normalizarPlantilla(datos);
+    campoImportar.value = "";   // permite volver a elegir el mismo archivo
+    if (resultado === null) {
+      mostrarError(campoImportar, "el archivo no es una plantilla válida. Elige un JSON exportado desde aquí.");
+      return;
+    }
+    limpiarError(campoImportar);
+    campoNombre.value = typeof datos.nombre === "string" ? datos.nombre : "";
+    const { length } = resultado.ignorados;
+    abrirPlantilla(resultado.plantilla, "Plantilla importada. Para conservarla, guárdala." +
+      (length > 0 ? " Valores no válidos que se han ignorado: " + length + "." : ""));
+  };
+  lector.onerror = () => mostrarError(campoImportar, "no se ha podido leer el archivo. Prueba con otro.");
+  lector.readAsText(archivo);
+}
+
 /* =========================================================
-   5. Exportar CSS
+   5. Exportar
    ========================================================= */
 
-/** Nombre de archivo seguro: "Mi web 2" -> "mi-web-2". */
-function nombreArchivo(nombre) {
-  return nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plantilla";
+/** Comentario inicial del CSS exportado. */
+function cabeceraCss() {
+  return "/* Creado con el Creador de identidades rocodrigo\n   Accesibilidad: " +
+    textoPuntuacion(comprobarPlantilla(estado.plantilla)) + " */\n\n";
 }
 
-/** Descarga el CSS como archivo .css (sin servidor: Blob + enlace con download). */
-function descargarCss() {
-  const archivo = new Blob([codigoCss.value], { type: "text/css" });
-  const enlace = document.createElement("a");
-  enlace.href = URL.createObjectURL(archivo);
-  enlace.download = nombreArchivo(campoNombre.value.trim()) + ".css";
-  enlace.click();
-  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);   // libera la memoria
-  anunciar("Descargando " + enlace.download + ".");
+// "final" es lo que se añade al nombre del archivo
+const FORMATOS = {
+  css: {
+    etiqueta: "CSS completo", final: ".css", tipo: "text/css",
+    crear: () => cabeceraCss() + generarCss(estado.plantilla)
+  },
+  variables: {
+    etiqueta: "Solo variables CSS", final: "-variables.css", tipo: "text/css",
+    crear: () => cabeceraCss() + generarVariablesCss(estado.plantilla)
+  },
+  html: {
+    etiqueta: "HTML de la página de ejemplo", final: "-ejemplo.html", tipo: "text/html",
+    crear: () => generarPagina(estado.plantilla, listaPaginas.value, generarCss(estado.plantilla), "")
+  },
+  json: {
+    etiqueta: "JSON (para volver a importarlo)", final: ".json", tipo: "application/json",
+    crear: () => JSON.stringify({ nombre: campoNombre.value.trim(), ...estado.plantilla }, null, 2)
+  },
+  manual: {
+    etiqueta: "Manual de identidad (HTML)", final: "-manual.html", tipo: "text/html",
+    crear: () => generarManual(estado.plantilla)
+  }
+};
+
+/** Escribe el código del formato elegido. */
+function pintarExportacion() {
+  codigoExportar.value = FORMATOS[listaFormatos.value].crear();
 }
 
-/** Copia el CSS al portapapeles. Si no se puede, lo deja seleccionado para Ctrl+C. */
-function copiarCss() {
+/** Descarga el formato elegido. */
+function descargarExportacion() {
+  const { final, tipo, crear } = FORMATOS[listaFormatos.value];
+  const nombre = campoNombre.value.trim() || resolverPlantilla(estado.plantilla, "claro")["marca-nombre"];
+  const archivo = nombreArchivo(nombre) + final;
+  descargarArchivo(archivo, crear(), tipo);
+  anunciar("Descargando " + archivo + ".");
+}
+
+/** Copia el código. Si no se puede, lo deja seleccionado para Ctrl+C. */
+function copiarExportacion() {
+  pintarExportacion();   // por si había un cambio pendiente de pintar
   const seleccionarParaCopiar = () => {
-    codigoCss.focus();
-    codigoCss.select();
+    codigoExportar.focus();
+    codigoExportar.select();
     anunciar("No se ha podido copiar automáticamente: el código está seleccionado, pulsa Ctrl+C.");
   };
   if (navigator.clipboard === undefined) {
     seleccionarParaCopiar();
     return;
   }
-  navigator.clipboard.writeText(codigoCss.value)
-    .then(() => anunciar("CSS copiado al portapapeles."))
+  navigator.clipboard.writeText(codigoExportar.value)
+    .then(() => anunciar("Código copiado al portapapeles."))
     .catch(seleccionarParaCopiar);
+}
+
+/** Abre el manual en otra pestaña, desde donde se puede imprimir o guardar como PDF. */
+function verManual() {
+  const direccion = URL.createObjectURL(new Blob([generarManual(estado.plantilla)], { type: "text/html" }));
+  if (window.open(direccion) === null) {
+    anunciar("El navegador ha bloqueado la pestaña. Permite las ventanas emergentes o descarga el manual.");
+  }
+  setTimeout(() => URL.revokeObjectURL(direccion), 60000);
 }
 
 /* =========================================================
    6. Arranque
    ========================================================= */
-formularioGuardar.addEventListener("submit", guardarPlantilla);
+rellenarDesplegable(listaFormatos, FORMATOS);
+document.getElementById("grupo-partida").append(
+  ...Object.entries(PLANTILLAS_PARTIDA).map(([id, { etiqueta }]) => new Option(etiqueta, "partida:" + id)));
+
+document.getElementById("formulario-guardar").addEventListener("submit", guardarPlantilla);
 document.getElementById("cargar-plantilla").addEventListener("click", cargarPlantilla);
 botonBorrar.addEventListener("click", borrarPlantilla);
 listaPlantillas.addEventListener("change", actualizarBotonBorrar);
-document.getElementById("descargar-css").addEventListener("click", descargarCss);
-document.getElementById("copiar-css").addEventListener("click", copiarCss);
-
-pintarLista();
+campoImportar.addEventListener("change", importarJson);
+listaFormatos.addEventListener("change", pintarExportacion);
+document.getElementById("descargar-exportacion").addEventListener("click", descargarExportacion);
+document.getElementById("copiar-exportacion").addEventListener("click", copiarExportacion);
+document.getElementById("ver-manual").addEventListener("click", verManual);

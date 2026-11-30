@@ -7,6 +7,7 @@
 import { Enrutador } from './enrutador.js';
 import { MotorAudio } from '../audio/motor-audio.js';
 import { Records } from '../servicios/records.js';
+import { aplicarPaleta } from '../servicios/paletas.js';
 import { Ajustes } from '../servicios/ajustes.js';
 import { EntradaCamara } from '../entrada/camara.js';
 
@@ -58,11 +59,12 @@ export class Aplicacion {
     this.enrutador.iniciar();
   }
 
-  /** Aplica los ajustes que afectan a toda la app (volumen, movimiento). */
+  /** Aplica los ajustes que afectan a toda la app (volumen, movimiento, paleta). */
   aplicarAjustes() {
     const a = this.ajustes.datos;
     this.audio.volumen(a.volumenMusica, a.volumenEfectos);
     document.documentElement.classList.toggle('reducir-movimiento', a.reducirMovimiento);
+    aplicarPaleta(a.paleta, document.documentElement);
   }
 
   /** @param {string} camino */

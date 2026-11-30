@@ -1,12 +1,37 @@
 /* =========================================================
-   rocodrigo | Creador de plantillas · ayudas comunes
-   Formato de números, CUMPLE / NO CUMPLE, validación de campos
-   y sincronización entre el campo hex y el selector de color.
+   rocodrigo | Creador de identidades · ayudas comunes
+   Formato de números, CUMPLE / NO CUMPLE, mensajes de error
+   y descarga de archivos.
    ========================================================= */
 "use strict";
 
 /* =========================================================
-   1. Formato y etiquetas de estado
+   1. Crear elementos
+   ========================================================= */
+
+/** Crea un elemento con sus propiedades y su contenido. */
+function crearElemento(etiqueta, propiedades = {}, ...contenido) {
+  const elemento = Object.assign(document.createElement(etiqueta), propiedades);
+  elemento.append(...contenido);
+  return elemento;
+}
+
+/** Rellena un desplegable a partir de { valor: { etiqueta } }. */
+function rellenarDesplegable(desplegable, opciones) {
+  desplegable.append(...Object.entries(opciones).map(([valor, { etiqueta }]) => new Option(etiqueta, valor)));
+}
+
+/** Crea la etiqueta "✔ CUMPLE" o "✖ NO CUMPLE" (texto + icono + color). */
+function crearEstado(cumple) {
+  // El icono es decorativo: el lector de pantalla ya lee el texto
+  const icono = crearElemento("span", {}, cumple ? "✔ " : "✖ ");
+  icono.setAttribute("aria-hidden", "true");
+  return crearElemento("span", { className: cumple ? "estado cumple" : "estado no-cumple" },
+    icono, cumple ? "CUMPLE" : "NO CUMPLE");
+}
+
+/* =========================================================
+   2. Formato de números y mensajes
    ========================================================= */
 
 /** Número con coma decimal: 18.66 -> "18,66". */
@@ -19,29 +44,35 @@ function formatearRatio(ratio) {
   return ratio.toFixed(2).replace(".", ",") + ":1";
 }
 
-/** Mínimo exigido: 4.5 -> "4,5:1". */
-function formatearMinimo(minimo) {
-  return formatearNumero(minimo) + ":1";
+/** "5,75:1" o "48 px". */
+function formatearValor(valor, tipo) {
+  return tipo === "ratio" ? formatearRatio(valor) : formatearNumero(Math.round(valor * 10) / 10) + " px";
 }
 
-/** Crea la etiqueta "✔ CUMPLE" o "✖ NO CUMPLE" (texto + icono + color). */
-function crearEstado(cumple) {
-  const estado = document.createElement("span");
-  estado.className = cumple ? "estado cumple" : "estado no-cumple";
+/** Valor de una variable como se enseña en pantalla. */
+function textoValor(variable, valor) {
+  switch (variable.tipo) {
+    case "opcion":
+      return variable.opciones.find(([opcion]) => opcion === valor)[1];
+    case "casilla":
+      return valor ? "Sí" : "No";
+    case "imagen":
+      return valor === "" ? "Sin imagen" : "Con imagen";
+    case "numero":
+      return formatearNumero(valor);
+    default:
+      return valor;
+  }
+}
 
-  // El icono es decorativo: el lector de pantalla ya lee el texto
-  const icono = document.createElement("span");
-  icono.setAttribute("aria-hidden", "true");
-  icono.textContent = cumple ? "✔ " : "✖ ";
-
-  estado.append(icono, cumple ? "CUMPLE" : "NO CUMPLE");
-  return estado;
+/** Mensaje de confirmación visible y anunciado (role="status"). */
+function anunciar(mensaje) {
+  document.getElementById("estado-general").textContent = mensaje;
 }
 
 /* =========================================================
-   2. Validación de campos (3.3.1 y 3.3.3)
+   3. Errores de los campos (3.3.1 y 3.3.3)
    Cada campo tiene su zona de error con id "error-" + id del campo.
-   Los campos numéricos usan sus atributos min y max.
    ========================================================= */
 
 /** Marca el campo como erróneo y escribe el mensaje en su zona de error. */
@@ -56,90 +87,22 @@ function limpiarError(campo) {
   document.getElementById("error-" + campo.id).textContent = "";
 }
 
-/** Comprueba un campo sin mostrar nada (para la edición en vivo). */
-function esCampoValido(campo) {
-  if (campo.type === "number") {
-    const valor = Number(campo.value);
-    return campo.value !== "" && valor >= Number(campo.min) && valor <= Number(campo.max);
-  }
-  return esHexValido(campo.value.trim());
-}
-
-/** Mensaje que dice qué falla y cómo corregirlo. */
-function mensajeDeError(campo) {
-  const nombre = "«" + campo.labels[0].textContent + "»";
-  if (campo.type === "number") {
-    return nombre + " debe ser un número entre " + formatearNumero(campo.min) +
-      " y " + formatearNumero(campo.max) + ".";
-  }
-  return nombre + " debe ser # seguido de 6 caracteres del 0 al 9 o de la A a la F, por ejemplo #1565C0.";
-}
-
-/** Valida un campo y muestra u oculta su error. Normaliza los hex a mayúsculas. */
-function validarCampo(campo) {
-  if (!esCampoValido(campo)) {
-    mostrarError(campo, mensajeDeError(campo));
-    return false;
-  }
-  if (campo.type === "text") {
-    campo.value = campo.value.trim().toUpperCase();
-  }
-  limpiarError(campo);
-  return true;
-}
-
-/** Valida varios campos y lleva el foco al primero que tenga error. */
-function validarCampos(campos) {
-  let primeroConError = null;
-  for (const campo of campos) {
-    if (!validarCampo(campo) && primeroConError === null) {
-      primeroConError = campo;
-    }
-  }
-  if (primeroConError !== null) {
-    primeroConError.focus();
-    return false;
-  }
-  return true;
-}
-
 /* =========================================================
-   3. Selector de color sincronizado con el campo hex
-   Cada selector tiene id "selector-" + id de su campo hex.
+   4. Archivos
    ========================================================= */
 
-/** Escribe un valor en un campo y, si tiene selector de color, también en él. */
-function ponerValor(campo, valor) {
-  campo.value = valor;
-  const selector = document.getElementById("selector-" + campo.id);
-  if (selector !== null && esHexValido(valor)) {
-    selector.value = valor.toLowerCase();   // type="color" usa minúsculas
-  }
+/** Nombre de archivo seguro: "Mi diseño 2" -> "mi-diseno-2". */
+function nombreArchivo(nombre) {
+  const sinTildes = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return sinTildes.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "identidad";
 }
 
-/** Conecta un selector de color con su campo hex en los dos sentidos. */
-function conectarSelector(selector) {
-  const campo = document.getElementById(selector.id.replace("selector-", ""));
-
-  // Selector -> campo: al elegir un color se escribe su hex
-  selector.addEventListener("input", () => {
-    campo.value = selector.value.toUpperCase();
-    limpiarError(campo);
+/** Descarga un texto como archivo (sin servidor: Blob + enlace con download). */
+function descargarArchivo(nombre, contenido, tipo) {
+  const enlace = crearElemento("a", {
+    href: URL.createObjectURL(new Blob([contenido], { type: tipo })),
+    download: nombre
   });
-
-  // Campo -> selector: solo si lo escrito ya es un hex válido
-  campo.addEventListener("input", () => {
-    const valor = campo.value.trim();
-    if (esHexValido(valor)) {
-      selector.value = valor.toLowerCase();
-    }
-  });
-
-  // Estado inicial: el selector muestra el color que trae el campo
-  ponerValor(campo, campo.value);
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);   // libera la memoria
 }
-
-/* =========================================================
-   4. Arranque: conecta todos los selectores de la página
-   ========================================================= */
-document.querySelectorAll('input[type="color"]').forEach(conectarSelector);

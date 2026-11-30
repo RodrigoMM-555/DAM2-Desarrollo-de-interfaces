@@ -1,11 +1,13 @@
 // @ts-check
 import { Vista } from './vista.js';
+import { mosaico } from './baldosas.js';
 
 /** Pantalla de inicio. */
 class VistaMenu extends Vista {
   pintar() {
     this.innerHTML = `
       <section class="pantalla menu">
+        <div class="menu-texto">
         <h1 class="titulo-juego" aria-label="Tumbao">
           <span>TUM</span><span>BAO</span>
         </h1>
@@ -14,24 +16,30 @@ class VistaMenu extends Vista {
           <span class="ficha ficha-i">I</span> mano izquierda
           <span class="ficha ficha-d">D</span> mano derecha
         </div>
-        <nav class="acciones" aria-label="Menú principal">
+        <nav class="menu-acciones" aria-label="Menú principal">
           <a class="boton boton-principal" href="#/canciones">Jugar</a>
           <a class="boton" href="#/calibracion">Cámara</a>
           <a class="boton" href="#/editor">Crear partitura</a>
           <a class="boton" href="#/ajustes">Ajustes</a>
           <button class="boton" type="button" data-accion="ayuda">Cómo se juega</button>
         </nav>
+        </div>
+        <div class="menu-mosaico">${mosaico({
+          columnas: 5, filas: 6, semilla: 'tumbao', manos: [[1, 1, 'i'], [3, 2, 'd'], [2, 4, 'i'], [4, 4, 'd']],
+        })}</div>
         <dialog class="ayuda" aria-labelledby="titulo-ayuda">
           <h2 id="titulo-ayuda">Cómo se juega</h2>
           <ol>
             <li>Por los cuatro carriles bajan <strong>manos</strong>:
-              <span class="texto-i">azules con una I</span> para la izquierda y
-              <span class="texto-d">naranjas con una D</span> para la derecha.</li>
+              las que llevan una <strong class="texto-i">I</strong> son para la izquierda y
+              las que llevan una <strong class="texto-d">D</strong>, para la derecha. Cada una tiene su color,
+              que puedes cambiar en Ajustes.</li>
             <li>Coloca <strong>esa mano en ese carril</strong> antes de que la nota llegue a la línea.</li>
             <li>Llegar en el último pulso es <strong>¡Perfecto!</strong>; llegar mucho antes, <strong>Bien</strong>;
               en el último instante, <strong>Justo</strong>. Si no estás, es <strong>Fallo</strong> y pierdes el combo.</li>
             <li>Las notas con <strong>cola</strong> hay que mantenerlas: deja la mano en el carril hasta que termine.</li>
-            <li>Encadena aciertos: el combo multiplica los puntos (×2, ×3, ×4).</li>
+            <li>Encadena aciertos: el combo multiplica los puntos, desde <strong>×2</strong> (8 seguidos) hasta
+              <strong>×8</strong> (70 seguidos). Además, cada 25 aciertos seguidos hay un premio de racha.</li>
           </ol>
           <h3>Con la cámara</h3>
           <p>Siéntate delante del ordenador y pulsa <strong>Cámara</strong> para ajustar la zona de juego.

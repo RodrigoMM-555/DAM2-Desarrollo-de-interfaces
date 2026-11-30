@@ -1,195 +1,234 @@
 /* =========================================================
-   rocodrigo | Creador de plantillas · editor en vivo
-   Cada cambio en el editor actualiza al momento la vista
-   previa, la barra de accesibilidad y el CSS exportable.
-
-   Cada control del editor tiene name = nombre de la variable
-   CSS (sin "--"). Los selectores de color no tienen name:
-   solo ayudan a rellenar su campo hex.
+   rocodrigo | Creador de identidades · editor en vivo
+   Guarda el estado de la aplicación. Cada cambio actualiza la
+   vista previa, la accesibilidad y el código exportable.
+   También se encarga de deshacer y rehacer.
    ========================================================= */
 "use strict";
 
 /* =========================================================
-   1. Elementos de la página
+   1. Estado
    ========================================================= */
-const formularioEditor = document.getElementById("formulario-editor");
-const estiloVista = document.getElementById("estilo-vista");
-const medidor = document.getElementById("medidor");
-const codigoCss = document.getElementById("codigo-css");
+const estado = {
+  plantilla: crearPlantilla(PLANTILLAS_PARTIDA.rocodrigo.valores),
+  // Última plantilla cargada o importada: a ella vuelve «Restablecer bloque»
+  inicial: crearPlantilla(PLANTILLAS_PARTIDA.rocodrigo.valores),
+  modo: "claro"   // modo que se edita y se ve: "claro" u "oscuro"
+};
 
-// Último valor válido de cada control: si un campo tiene un error,
-// la vista previa sigue usando su valor anterior
-const plantillaActual = {};
+const MAXIMO_HISTORIAL = 50;
+const historial = [copiarPlantilla(estado.plantilla)];
+let posicion = 0;   // versión del historial que se está viendo
+let esperaPaneles;
+
+const botonDeshacer = document.getElementById("deshacer");
+const botonRehacer = document.getElementById("rehacer");
+const opcionesModo = document.querySelectorAll('input[name="modo-edicion"]');
 
 /* =========================================================
-   2. Leer y escribir la plantilla del editor
+   2. Actualizar la pantalla
    ========================================================= */
 
-/** Campos que se validan: hex y números. */
-function camposEditor() {
-  return [...formularioEditor.querySelectorAll('input[type="text"], input[type="number"]')];
+/** Actualiza todo. Los paneles lentos esperan a que se deje de escribir. */
+function actualizar() {
+  const conOscuro = modosPlantilla(estado.plantilla).includes("oscuro");
+  if (!conOscuro && estado.modo === "oscuro") {
+    estado.modo = "claro";
+    pintarFormulario(estado.plantilla, estado.modo);
+  }
+  opcionesModo.forEach((opcion) => {
+    opcion.checked = opcion.value === estado.modo;
+    opcion.disabled = opcion.value === "oscuro" && !conOscuro;
+  });
+
+  pintarAutomaticos(estado.plantilla, estado.modo);
+  actualizarVista(estado.plantilla, estado.modo);
+  clearTimeout(esperaPaneles);
+  esperaPaneles = setTimeout(actualizarPaneles, 200);
 }
 
-/** Valor de un control tal y como se guarda en la plantilla. */
-function leerValor(control) {
-  if (control.type === "checkbox") {
-    return control.checked;
-  }
-  if (control.type === "number") {
-    return Number(control.value);
-  }
-  if (control.type === "text") {
-    return control.value.trim().toUpperCase();
-  }
-  return control.value;   // select
+/** Accesibilidad, matriz, paleta y exportación. */
+function actualizarPaneles() {
+  pintarAccesibilidad(estado.plantilla, estado.modo);
+  pintarPaleta(estado.plantilla);
+  pintarExportacion();
 }
 
-/** Lee todos los controles con name. Los que tienen error conservan su último valor válido. */
-function leerPlantilla() {
-  for (const control of formularioEditor.elements) {
-    if (control.name === "") {
+/* =========================================================
+   3. Cambios e historial
+   ========================================================= */
+
+/** Guarda la versión actual en el historial, si ha cambiado. */
+function registrarCambio() {
+  if (JSON.stringify(historial[posicion]) !== JSON.stringify(estado.plantilla)) {
+    historial.splice(posicion + 1);   // al cambiar algo, ya no se puede rehacer
+    historial.push(copiarPlantilla(estado.plantilla));
+    if (historial.length > MAXIMO_HISTORIAL) {
+      historial.shift();
+    }
+    posicion = historial.length - 1;
+  }
+  actualizarBotonesHistorial();
+}
+
+/** Activa o desactiva los botones de deshacer y rehacer. */
+function actualizarBotonesHistorial() {
+  botonDeshacer.disabled = posicion === 0;
+  botonRehacer.disabled = posicion === historial.length - 1;
+}
+
+/** Cambia toda la plantilla: al cargar, importar, corregir o aplicar un estilo. */
+function cambiarPlantilla(nueva, mensaje) {
+  estado.plantilla = copiarPlantilla(nueva);
+  pintarFormulario(estado.plantilla, estado.modo);
+  actualizar();
+  registrarCambio();
+  anunciar(mensaje);
+}
+
+/** Abre otra plantilla y la recuerda para «Restablecer bloque». */
+function abrirPlantilla(nueva, mensaje) {
+  estado.inicial = copiarPlantilla(nueva);
+  cambiarPlantilla(nueva, mensaje);
+}
+
+/** Se mueve por el historial: -1 deshace y 1 rehace. */
+function moverHistorial(paso) {
+  const nueva = posicion + paso;
+  if (nueva < 0 || nueva >= historial.length) {
+    return;
+  }
+  posicion = nueva;
+  estado.plantilla = copiarPlantilla(historial[posicion]);
+  pintarFormulario(estado.plantilla, estado.modo);
+  actualizar();
+  actualizarBotonesHistorial();
+  anunciar(paso < 0 ? "Cambio deshecho." : "Cambio rehecho.");
+}
+
+/** Guarda el valor de una variable. undefined = volver al automático. */
+function guardarValor(nombre, valor) {
+  const destino = destinoVariable(estado.plantilla, nombre, estado.modo);
+  if (valor === undefined) {
+    delete destino[nombre];
+  } else {
+    destino[nombre] = valor;
+  }
+}
+
+/* =========================================================
+   4. Eventos del formulario
+   ========================================================= */
+
+/** Con cada tecla o clic: si el valor es válido, se aplica al momento. */
+function alEscribir(evento) {
+  let control = evento.target;
+  if (control.dataset.selector !== undefined) {
+    // Selector de color: escribe el hex en su campo
+    const campo = document.getElementById(control.dataset.selector);
+    campo.value = control.value.toUpperCase();
+    limpiarError(campo);
+    control = campo;
+  }
+  const variable = VARIABLES[control.name];
+  if (variable === undefined || variable.tipo === "imagen") {
+    return;
+  }
+  const valor = leerControl(control, variable, estado.modo);
+  if (valor === undefined || esValorValido(variable, valor)) {
+    guardarValor(variable.nombre, valor);
+    actualizar();
+  }
+}
+
+/** Al terminar de editar: muestra el error, si lo hay, y guarda en el historial. */
+function alCambiar(evento) {
+  const variable = VARIABLES[evento.target.name];
+  if (variable !== undefined && variable.tipo === "imagen") {
+    leerImagen(evento.target, variable);
+    return;
+  }
+  if (variable !== undefined) {
+    validarControl(evento.target, estado.modo);
+  }
+  registrarCambio();
+}
+
+/** Lee un logotipo y lo guarda como texto (data URL) dentro de la plantilla. */
+function leerImagen(control, variable) {
+  const archivo = control.files[0];
+  if (archivo === undefined) {
+    return;
+  }
+  if (archivo.size > MAXIMO_IMAGEN) {
+    mostrarError(control, "la imagen ocupa más de " + MAXIMO_IMAGEN / 1024 + " KB. Elige una más pequeña.");
+    return;
+  }
+  const lector = new FileReader();
+  lector.onload = () => {
+    if (!esValorValido(variable, lector.result)) {
+      mostrarError(control, "el archivo debe ser una imagen PNG, JPG, WebP o SVG.");
+      return;
+    }
+    limpiarError(control);
+    guardarValor(variable.nombre, lector.result);
+    actualizar();
+    registrarCambio();
+    anunciar("Logotipo añadido.");
+  };
+  lector.onerror = () => mostrarError(control, "no se ha podido leer el archivo. Prueba con otro.");
+  lector.readAsDataURL(archivo);
+}
+
+/** Botones del formulario: «Auto», «Quitar» y «Restablecer bloque». */
+function alPulsar(evento) {
+  const { auto, restablecer } = evento.target.dataset;
+  if (auto !== undefined) {
+    const control = document.getElementById(auto);
+    guardarValor(auto, undefined);
+    control.value = "";
+    limpiarError(control);
+    control.focus();   // el botón se oculta: el foco no se pierde
+    actualizar();
+    registrarCambio();
+  }
+  if (restablecer !== undefined) {
+    restablecerBloque(GRUPOS.find(({ id }) => id === restablecer));
+  }
+}
+
+/** Devuelve un grupo a como estaba en la plantilla cargada. En modo oscuro solo cambia sus colores oscuros. */
+function restablecerBloque(grupo) {
+  const nueva = copiarPlantilla(estado.plantilla);
+  for (const { nombre, tipo } of grupo.variables) {
+    if (estado.modo === "oscuro" && tipo !== "color") {
       continue;
     }
-    const conTexto = control.type === "text" || control.type === "number";
-    if (!conTexto || esCampoValido(control)) {
-      plantillaActual[control.name] = leerValor(control);
-    }
-  }
-  return plantillaActual;
-}
-
-/** Escribe una plantilla en el editor (al cargar una guardada o de partida). */
-function aplicarPlantilla(plantilla) {
-  for (const nombre in plantilla) {
-    const control = formularioEditor.elements[nombre];
-    if (control === undefined) {
-      continue;   // la plantilla trae algo que este editor no tiene
-    }
-    if (control.type === "checkbox") {
-      control.checked = plantilla[nombre];
+    const destino = destinoVariable(nueva, nombre, estado.modo);
+    const inicial = destinoVariable(estado.inicial, nombre, estado.modo);
+    if (Object.hasOwn(inicial, nombre)) {
+      destino[nombre] = inicial[nombre];
     } else {
-      ponerValor(control, String(plantilla[nombre]));
+      delete destino[nombre];
     }
   }
-  camposEditor().forEach(limpiarError);
+  cambiarPlantilla(nueva, "Bloque «" + grupo.titulo + "» restablecido en modo " + estado.modo + ".");
+}
+
+/** Cambia el modo que se edita y se ve. */
+function cambiarModo(modo) {
+  estado.modo = modo;
+  pintarFormulario(estado.plantilla, modo);
   actualizar();
 }
 
-/** Vuelve a los valores escritos en el HTML (plantilla rocodrigo). */
-function restablecerEditor() {
-  formularioEditor.reset();
-  camposEditor().forEach((campo) => ponerValor(campo, campo.value));   // sincroniza selectores
-  camposEditor().forEach(limpiarError);
-  actualizar();
-}
-
-/** Valida todo el editor (antes de guardar). */
-function validarEditor() {
-  return validarCampos(camposEditor());
-}
-
-/* =========================================================
-   3. Pintar resultados
-   ========================================================= */
-
-/** "5,75:1" o "48 px". */
-function formatearValor(valor, tipo) {
-  if (tipo === "ratio") {
-    return formatearRatio(valor);
+/** Ctrl+Z y Ctrl+Y (o Ctrl+Mayús+Z). Al escribir, se deja el deshacer del navegador. */
+function alPulsarTecla(evento) {
+  const tecla = evento.key.toLowerCase();
+  const escribiendo = evento.target.matches('input[type="text"], input[type="number"], input[type="search"], textarea');
+  if (!(evento.ctrlKey || evento.metaKey) || escribiendo || !["z", "y"].includes(tecla)) {
+    return;
   }
-  return formatearNumero(Math.round(valor * 10) / 10) + " px";
+  evento.preventDefault();
+  moverHistorial(tecla === "y" || evento.shiftKey ? 1 : -1);
 }
-
-/** Línea: "✖ NO CUMPLE 1.4.3 · Botón en hover: 2,10:1 (mínimo 4,5:1)". */
-function crearLinea(resultado) {
-  const minimo = resultado.tipo === "ratio"
-    ? formatearMinimo(resultado.minimo)
-    : resultado.minimo + " px";
-  const linea = document.createElement("li");
-  linea.append(
-    crearEstado(resultado.cumple),
-    " " + resultado.criterio + " · " + resultado.nombre + ": " +
-    formatearValor(resultado.valor, resultado.tipo) + " (mínimo " + minimo + ")"
-  );
-  return linea;
-}
-
-/** Lista de comprobaciones: primero las que fallan. */
-function pintarComprobaciones(resultados) {
-  const ordenados = [...resultados].sort((a, b) => a.cumple - b.cumple);
-  document.getElementById("lista-comprobaciones").replaceChildren(...ordenados.map(crearLinea));
-}
-
-/** Barra <meter> y su texto, para no depender solo de lo visual. */
-function pintarMedidor(resultados) {
-  const total = resultados.length;
-  const cumplidas = resultados.filter((resultado) => resultado.cumple).length;
-
-  // Rojo por debajo de la mitad, amarillo hasta el total, verde si cumple todo
-  medidor.max = total;
-  medidor.low = total / 2;
-  medidor.high = total;
-  medidor.optimum = total;
-  medidor.value = cumplidas;
-
-  document.getElementById("texto-medidor").textContent = cumplidas + " de " + total +
-    " comprobaciones WCAG 2.2 AA cumplen (" + porcentajeCumplido(cumplidas, total) + " %).";
-  return cumplidas + " de " + total;
-}
-
-/** Recomendaciones que no cuentan en la barra. */
-function pintarAvisos(avisos) {
-  const lista = document.getElementById("lista-avisos");
-  lista.replaceChildren(...avisos.map((aviso) => {
-    const elemento = document.createElement("li");
-    elemento.textContent = aviso;
-    return elemento;
-  }));
-  document.getElementById("bloque-avisos").hidden = avisos.length === 0;
-}
-
-/* =========================================================
-   4. Actualizar todo
-   ========================================================= */
-
-/** Lee el editor y actualiza vista previa, accesibilidad y CSS exportable. */
-function actualizar() {
-  const plantilla = leerPlantilla();
-  const resultados = comprobarPlantilla(plantilla);
-
-  estiloVista.textContent = generarCss(plantilla, "#vista");
-  pintarComprobaciones(resultados);
-  const resumen = pintarMedidor(resultados);
-  pintarAvisos(avisosPlantilla(plantilla));
-
-  codigoCss.value = "/* Plantilla creada con el Creador de plantillas rocodrigo\n" +
-    "   Accesibilidad: " + resumen + " comprobaciones WCAG 2.2 AA */\n\n" +
-    generarCss(plantilla, "");
-}
-
-/** Al terminar de editar un campo (Intro o salir de él): muestra su error si lo tiene. */
-function alCambiarCampo(evento) {
-  const campo = evento.target;
-  if (campo.name !== "" && (campo.type === "text" || campo.type === "number")) {
-    validarCampo(campo);
-  }
-}
-
-/* =========================================================
-   5. Arranque
-   ========================================================= */
-
-// "input" salta con cada tecla o clic: la vista previa cambia al momento.
-// Los errores se muestran en "change" para no interrumpir mientras se escribe.
-formularioEditor.addEventListener("input", actualizar);
-formularioEditor.addEventListener("change", alCambiarCampo);
-formularioEditor.addEventListener("submit", (evento) => evento.preventDefault());
-
-// Los enlaces de la vista previa son de ejemplo: no navegan
-document.getElementById("vista").addEventListener("click", (evento) => {
-  if (evento.target.closest("a") !== null) {
-    evento.preventDefault();
-  }
-});
-
-actualizar();

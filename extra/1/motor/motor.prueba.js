@@ -2,7 +2,7 @@
 import { describe, expect, it } from '../pruebas/ejecutor.js';
 import { prepararNotas, pulsoASegundos, validarCancion } from './partitura.js';
 import { Juez } from './juez.js';
-import { Puntuacion, multiplicador, notaFinal } from './puntuacion.js';
+import { Puntuacion, multiplicador, nivelCombo, notaFinal, premioRacha } from './puntuacion.js';
 import { Partida } from './partida.js';
 
 /** Canción mínima a 60 BPM: 1 pulso = 1 segundo, cuentas fáciles. */
@@ -275,7 +275,24 @@ describe('juez: notas de mantener', () => {
 
 describe('puntuación', () => {
   it('multiplicador según el combo', () => {
-    expect([0, 9, 10, 24, 25, 49, 50, 200].map(multiplicador)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+    expect([0, 7, 8, 15, 16, 27, 28, 43, 44, 69, 70, 200].map(multiplicador)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 6, 6, 8, 8]);
+  });
+
+  it('nivel del combo: progreso y lo que falta para el siguiente', () => {
+    expect(nivelCombo(0)).toEqual({ multiplicador: 1, progreso: 0, faltan: 8, siguiente: 2 });
+    expect(nivelCombo(12)).toEqual({ multiplicador: 2, progreso: 0.5, faltan: 4, siguiente: 3 });
+    expect(nivelCombo(90)).toEqual({ multiplicador: 8, progreso: 1, faltan: 0, siguiente: null });
+  });
+
+  it('premio de racha cada 25 aciertos, cada vez mayor', () => {
+    expect([0, 1, 24, 25, 26, 50, 75].map(premioRacha)).toEqual([0, 0, 0, 1000, 0, 2000, 3000]);
+  });
+
+  it('el premio se suma sin multiplicar y no cambia la precisión', () => {
+    const p = new Puntuacion();
+    for (let k = 0; k < 24; k++) p.registrar('bien');
+    expect(p.registrar('bien')).toBe(200 * 3 + 1000);
+    expect(p.resumen.precision).toBeCloseTo(2 / 3);
   });
 
   it('nota final según la precisión', () => {
@@ -296,9 +313,9 @@ describe('puntuación', () => {
     expect(r.precision).toBeCloseTo(600 / 1200);
   });
 
-  it('a partir de 10 aciertos seguidos los puntos se duplican', () => {
+  it('a partir de 8 aciertos seguidos los puntos se duplican', () => {
     const p = new Puntuacion();
-    for (let k = 0; k < 9; k++) p.registrar('perfecto');
+    for (let k = 0; k < 7; k++) p.registrar('perfecto');
     expect(p.registrar('perfecto')).toBe(600);
   });
 

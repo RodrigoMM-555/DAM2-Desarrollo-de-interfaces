@@ -11,22 +11,23 @@ el ejecutor propio (`pruebas/ejecutor.js`, API tipo Vitest).
 
 | Archivo | Qué prueba | Pruebas |
 |---|---|---|
-| `motor/motor.prueba.js` | Partitura (validación, jugabilidad), juez (ventanas, calificaciones, quedarse en el carril, notas de mantener, cruces), puntuación, partida | 40 |
+| `motor/motor.prueba.js` | Partitura (validación, jugabilidad), juez (ventanas, calificaciones, quedarse en el carril, notas de mantener, cruces), puntuación (niveles de combo, premio de racha), partida | 43 |
 | `motor/grabador.prueba.js` | Editor: cuantización, notas de mantener, roces, notas injugables, salida válida | 6 |
 | `audio/secuenciador.prueba.js` | Patrones, bajo, acordes, frecuencias; las 3 canciones son válidas | 12 |
 | `entrada/teclado.prueba.js` | Teclas por mano, varias teclas, repetición, pérdida de foco | 8 |
 | `entrada/manos.prueba.js` | Zona de juego, seguidor de manos (etiquetas erróneas, orden cambiado, cruces, pérdidas), filtro One Euro | 21 |
 | `entrada/camara.prueba.js` | Centro de la palma, etiqueta → mano, comprobación izquierda/derecha, retraso | 12 |
 | `entrada/voz-gestos.prueba.js` | Órdenes de voz (sinónimos, tildes, palabras enteras, permitidas) y gesto de levantar las manos | 17 |
-| `componentes/tb-componentes.prueba.js` | **Componentes montados en el DOM**: registro, valores por defecto, atributos ↔ propiedades, dibujo (píxeles), eventos | 15 |
+| `componentes/tb-componentes.prueba.js` | **Componentes montados en el DOM**: registro, valores por defecto, atributos ↔ propiedades, dibujo (píxeles, pulgar visible), eventos | 16 |
 | `componentes/permanencia.prueba.js` | Pulsar dejando la mano quieta, mano → pantalla | 6 |
 | `servicios/records.prueba.js` | Récords: mejora, persistencia, borrado, datos corruptos | 6 |
-| `servicios/ajustes.prueba.js` | Ajustes: valores por defecto, validación campo a campo | 7 |
-| `servicios/accesibilidad.prueba.js` | **Accesibilidad**: contraste de 13 pares leídos de `estilo.css`; estructura de las 7 pantallas reales | 30 |
+| `servicios/ajustes.prueba.js` | Ajustes: valores por defecto, validación campo a campo, paleta | 8 |
+| `servicios/paletas.prueba.js` | Simulación de daltonismo; contraste y diferencia de color de cada paleta | 14 |
+| `servicios/accesibilidad.prueba.js` | **Accesibilidad**: contraste de 13 pares leídos de `estilo.css`; paletas sobre los fondos reales; estructura de las 7 pantallas reales | 32 |
 | `nucleo/enrutador.prueba.js` | Rutas y parámetros | 4 |
-| **Total** | | **184** |
+| **Total** | | **205** |
 
-Resultado (24/11/2026): **184/184 correctas** en Firefox (`pruebas.html`).
+Resultado (30/11/2026): **205/205 correctas** en Firefox (`pruebas.html`).
 Las de componentes y la parte estructural de accesibilidad necesitan navegador;
 el resto también se ejecuta en Node.
 
@@ -45,6 +46,8 @@ momento justo.
 | Partida completa en Fácil con juego perfecto | S, 100 %, récord guardado | ✅ |
 | Partida en Normal fallando 1 de cada 3 | Combo se rompe, precisión ≈ 69 % | ✅ |
 | Partida completa en Difícil (mantener y cruces) | 108 notas + 6 colas, todas *Perfecto* | ✅ |
+| Elegir «Verde y morado» y recargar | Cambia al momento y se conserva | ✅ |
+| Combo: ×3 a los 16 aciertos; fallar con un combo de 40 | Aviso, panel y multiplicador correctos; vuelve a ×1 | ✅ |
 | Cámara activada: MediaPipe carga desde `lib/` | Análisis a ~30 fps | ✅ |
 | Cámara sin manos y sin teclado | Pausa "No veo tus manos" tras el primer fallo, no antes | ✅ |
 | Editor: grabar con teclas y parar | Partitura válida, "Probarla" y "Descargar JSON" disponibles | ✅ |
@@ -79,8 +82,8 @@ Pendientes de hacer por el jugador; marcar al probar.
 
 | Comprobación | Resultado |
 |---|---|
-| Contraste de texto (WCAG 1.4.3) | Todos ≥ 6:1 (ver `docs/EVALUACION.md`) |
-| Contraste de controles y foco (1.4.11) | Bordes de botón 3,5:1 o más tras corregir `--color-borde-control`; foco 12,9:1 |
+| Contraste de texto (WCAG 1.4.3) | ≥ 4,5:1 en las cinco paletas (ver `docs/EVALUACION.md`) |
+| Contraste de controles y foco (1.4.11) | Bordes de botón 4:1 o más; foco 10,4:1 |
 | No solo color (1.4.1) | Manos: color + forma (pulgar) + letra I/D; calificaciones: texto |
 | Teclado (2.1.1) | Todo el juego se juega y navega con teclado |
 | Foco visible (2.4.7) y foco en diálogos | Contorno amarillo; capa de partida modal con el fondo `inert` |

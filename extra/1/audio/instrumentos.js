@@ -176,10 +176,33 @@ const NOTAS_CARRIL = ['A4', 'C5', 'E5', 'G5'];
 
 /**
  * Sonido de acierto: una marimba con la nota del carril.
+ * Los *Perfecto* llevan además la octava de arriba: se distinguen de oído.
  * @param {Contexto} ctx @param {AudioNode} destino @param {number} t @param {number} carril
+ * @param {boolean} [perfecto]
  */
-export function sonidoAcierto(ctx, destino, t, carril) {
+export function sonidoAcierto(ctx, destino, t, carril, perfecto = false) {
   const f = frecuencia(NOTAS_CARRIL[carril] ?? 'A4');
   tono(ctx, destino, t, { desde: f, hasta: f, bajada: 0.01, pico: 0.35, caida: 0.45 });
   tono(ctx, destino, t, { desde: f * 4, hasta: f * 4, bajada: 0.01, pico: 0.06, caida: 0.08 });
+  if (perfecto) tono(ctx, destino, t, { desde: f * 2, hasta: f * 2, bajada: 0.01, pico: 0.12, caida: 0.25 });
+}
+
+/**
+ * Sube el multiplicador: dos notas rápidas (La–Mi). Es una quinta, sin
+ * tercera mayor ni menor, para que no choque con los acordes de la canción.
+ * @param {Contexto} ctx @param {AudioNode} destino @param {number} t
+ */
+export function sonidoSubida(ctx, destino, t) {
+  for (const [k, nota] of ['A5', 'E6'].entries()) {
+    const f = frecuencia(nota);
+    tono(ctx, destino, t + k * 0.08, { tipo: 'triangle', desde: f, hasta: f, bajada: 0.01, pico: 0.22, caida: 0.35 });
+  }
+}
+
+/**
+ * Se rompe un combo: un golpe grave y seco.
+ * @param {Contexto} ctx @param {AudioNode} destino @param {number} t
+ */
+export function sonidoRotura(ctx, destino, t) {
+  tono(ctx, destino, t, { tipo: 'triangle', desde: 190, hasta: 65, bajada: 0.18, pico: 0.4, caida: 0.3 });
 }

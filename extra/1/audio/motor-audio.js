@@ -10,7 +10,7 @@
  * Pausar = `suspend()` del contexto: se para el sonido **y** el reloj a la vez.
  */
 import { renderizarMusica } from './secuenciador.js';
-import { sonidoAcierto, INSTRUMENTOS } from './instrumentos.js';
+import { sonidoAcierto, sonidoRotura, sonidoSubida, INSTRUMENTOS } from './instrumentos.js';
 
 /** @typedef {import('../motor/partitura.js').Cancion} Cancion */
 
@@ -127,11 +127,25 @@ export class MotorAudio {
    * juzgado un poco antes: así el sonido siempre cae a ritmo.
    * @param {number} carril
    * @param {number} tiempoCancion Segundo de la canción en el que debe sonar.
+   * @param {boolean} [perfecto]
    */
-  tocarAcierto(carril, tiempoCancion) {
+  tocarAcierto(carril, tiempoCancion, perfecto = false) {
     const ctx = this.contexto;
     const cuando = Math.max(ctx.currentTime, this.#inicio + tiempoCancion);
-    sonidoAcierto(ctx, /** @type {GainNode} */ (this.#efectos), cuando, carril);
+    sonidoAcierto(ctx, /** @type {GainNode} */ (this.#efectos), cuando, carril, perfecto);
+  }
+
+  /** Sube el multiplicador: suena con la nota que lo consigue. @param {number} tiempoCancion */
+  tocarSubida(tiempoCancion) {
+    const ctx = this.contexto;
+    const cuando = Math.max(ctx.currentTime, this.#inicio + tiempoCancion);
+    sonidoSubida(ctx, /** @type {GainNode} */ (this.#efectos), cuando);
+  }
+
+  /** Se ha roto el combo: suena en el momento. */
+  tocarRotura() {
+    const ctx = this.contexto;
+    sonidoRotura(ctx, /** @type {GainNode} */ (this.#efectos), ctx.currentTime);
   }
 
   /** Reloj del contexto de audio (s), para comparar con los clics del metrónomo. */

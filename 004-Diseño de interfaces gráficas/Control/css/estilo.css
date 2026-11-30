@@ -1,9 +1,9 @@
 /* =========================================================
-   rocodrigo | Creador de plantillas · hoja de estilo de la app
+   rocodrigo | Creador de identidades · hoja de estilo de la app
    Paleta del manual de identidad rocodrigo.
    Junto a cada color, su contraste comprobado (WCAG 2.2).
-   La vista previa NO usa este archivo: su CSS lo genera
-   js/generador.js con los valores de la plantilla.
+   La vista previa NO usa este archivo: va en un <iframe> con
+   el CSS que genera js/generador.js.
    ========================================================= */
 
 /* 1. Variables: paleta de la marca */
@@ -69,9 +69,15 @@ main {
 }
 
 section {
+  min-width: 0;   /* permite encoger si dentro hay una tabla ancha */
   padding: 1rem 1.25rem;
   background: var(--superficie);
   border-radius: var(--radio);
+}
+
+/* Lo oculto con hidden no se ve, aunque su clase use display */
+[hidden] {
+  display: none !important;
 }
 
 h2 {
@@ -89,6 +95,10 @@ footer {
   font-size: 0.875rem;
   text-align: center;
   color: var(--secundario);
+}
+
+a {
+  color: var(--petroleo-900);   /* sobre blanco: 8,60:1 */
 }
 
 /* 3. Foco visible de dos tonos (2.4.7 y 1.4.11)
@@ -113,9 +123,12 @@ label {
 
 input[type="text"],
 input[type="number"],
-select {
+input[type="search"],
+select,
+#formulario-editor textarea {
   width: 100%;
-  max-width: 16rem;
+  min-width: 0;
+  max-width: 20rem;
   padding: 0.5rem 0.75rem;
   font: inherit;
   color: var(--tinta);
@@ -138,12 +151,25 @@ input[type="color"] {
 
 input[type="text"]:hover,
 input[type="number"]:hover,
+input[type="search"]:hover,
 input[type="color"]:hover,
-select:hover {
+select:hover,
+textarea:hover {
   border-color: var(--petroleo-900);
 }
 
 /* Error: borde, fondo y mensaje de texto (nunca solo el color) */
+::placeholder {
+  color: var(--secundario);
+  opacity: 1;
+}
+
+input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
 input[aria-invalid="true"] {
   border-color: var(--error);
   background: var(--error-fondo);
@@ -181,33 +207,91 @@ input[aria-invalid="true"] {
 
 /* Casilla con su etiqueta al lado */
 .campo-casilla {
-  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
 }
 
 .campo-casilla label {
-  display: inline;
-  margin-left: 0.25rem;
+  flex: 1;
+  margin: 0;
+}
+
+.campo-casilla .error {
+  flex-basis: 100%;
 }
 
 /* 1,5rem = 24 px: tamaño mínimo de objetivo (2.5.8) */
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
+  flex-shrink: 0;
   width: 1.5rem;
   height: 1.5rem;
   vertical-align: middle;
   accent-color: var(--petroleo-700);
 }
 
-fieldset {
-  margin: 1rem 0 0;
-  padding: 0.75rem 1rem 0;
+/* El desplegable o el campo deja sitio a sus botones */
+.fila-controles select,
+.fila-controles input {
+  width: 14rem;
+  max-width: 100%;
+}
+
+/* Modo claro u oscuro: opciones en una línea */
+.modos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.modos label {
+  display: inline;
+  margin-right: 1rem;
+}
+
+legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+/* Controles en fila, alineados por abajo */
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.barra > div {
+  min-width: 0;
+}
+
+/* Grupos desplegables */
+.grupo {
+  margin: 0.5rem 0;
   border: 2px solid var(--linea);   /* decorativo: agrupa, no es un control */
   border-radius: var(--radio);
 }
 
-legend {
-  padding: 0 0.25rem;
+.grupo > summary {
+  padding: 0.6rem 1rem;
   font-weight: 700;
   color: var(--petroleo-900);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.grupo > summary:hover {
+  background: var(--fondo);
+}
+
+.grupo > :not(summary) {
+  margin: 0.5rem 1rem 1rem;
 }
 
 /* Campos en columnas según el ancho disponible */
@@ -265,24 +349,75 @@ button:disabled:hover {
   cursor: not-allowed;
 }
 
+/* Botones pequeños: más de 24 px de alto (2.5.8) */
+.boton-mini,
+.boton-auto {
+  flex-shrink: 0;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.boton-auto {
+  color: var(--petroleo-900);
+  background: var(--superficie);
+}
+
+.boton-auto:hover {
+  color: #FFFFFF;
+}
+
 .botonera {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-/* 6. Mis plantillas */
-.plantillas-acciones {
+/* 6. Plantillas, paletas y mensajes */
+.acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem 3rem;
 }
 
-.estado-mensaje {
-  min-height: 1.5rem;
-  margin-bottom: 0;
+.acciones > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.acciones input[type="file"] {
+  width: 100%;
+}
+
+.tonos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.tonos li {
+  padding: 0.75rem 0.5rem;
+}
+
+/* Siempre visible abajo, sin tapar el contenido: ocupa su propio espacio */
+.estado-general {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 0.75rem 1rem;
   font-weight: 700;
-  color: var(--petroleo-900);
+  color: #FFFFFF;
+  background: var(--petroleo-900);
+}
+
+.estado-general:empty {
+  padding: 0;
+}
+
+/* El elemento con el foco no queda debajo del mensaje (2.4.11) */
+html {
+  scroll-padding-bottom: 6rem;
 }
 
 /* 7. Accesibilidad */
@@ -337,16 +472,80 @@ meter {
   margin: 0.25rem 0;
 }
 
-/* 8. Zona de trabajo y vista previa (marco; el resto lo pone el CSS generado) */
+.tabla {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+caption {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.5rem;
+  text-align: left;
+  border: 1px solid var(--linea);
+}
+
+.muestra-matriz {
+  display: block;
+  width: 3rem;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+  text-align: center;
+  border: 1px solid var(--secundario);
+}
+
+/* 8. Zona de trabajo, vista previa y comparador */
 .zona-trabajo,
-.columna-derecha {
+.columna-derecha,
+.vistas-comparar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
+/* El marco puede ser más ancho que su zona: js/vista.js lo reduce */
+.zona-vista {
+  overflow: hidden;
+  background: var(--fondo);
+  outline: 2px solid var(--secundario);
+}
+
 .vista {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.marco-comparar {
+  width: 100%;
+  height: 30rem;
   border: 2px solid var(--secundario);
-  border-radius: var(--radio);
+}
+
+/* Marco de 320 px de las pruebas: tiene que existir, pero no se ve */
+.marco-pruebas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 600px;
+  border: 0;
+  visibility: hidden;
+}
+
+/* Con display: none, algunos navegadores no aplican los filtros */
+.filtros {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 /* 9. Exportar */
@@ -362,19 +561,23 @@ meter {
   border-radius: var(--radio);
 }
 
-/* 10. Escritorio: editor a la izquierda; accesibilidad y vista previa
-   a la derecha, fijas mientras se desplaza el editor.
-   El sticky solo se mueve dentro de .zona-trabajo: no tapa «Exportar CSS». */
+/* 10. Escritorio: editor a la izquierda y vista previa
+   a la derecha, fija mientras se desplaza el editor.
+   El sticky solo se mueve dentro de .zona-trabajo: no tapa lo de abajo. */
 @media (min-width: 60rem) {
   .zona-trabajo {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     align-items: start;
+  }
+
+  .vistas-comparar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .columna-derecha {
     position: sticky;
     top: 1rem;
-    max-height: calc(100vh - 2rem);
+    max-height: calc(100vh - 5rem);
     overflow-y: auto;
   }
 

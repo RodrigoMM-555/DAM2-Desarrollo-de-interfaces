@@ -11,8 +11,10 @@
  *
  * Estados: cargando → esperando (pulsa para empezar) → jugando ⇄ pausa → fin.
  */
-import { Vista, escapar, numero, porcentaje, NOMBRES_DIFICULTAD } from './vista.js';
+import { Vista, escapar, numero, porcentaje, movimientoReducido, NOMBRES_DIFICULTAD } from './vista.js';
+import { mosaico } from './baldosas.js';
 import { Partida } from '../motor/partida.js';
+import { nivelCombo } from '../motor/puntuacion.js';
 import { segundosPorPulso } from '../motor/partitura.js';
 import { EntradaTeclado, ETIQUETAS } from '../entrada/teclado.js';
 import '../componentes/tb-pista.js';
@@ -28,6 +30,10 @@ const RETARDO_INICIO = 2.5;
  * sin ver ninguna mano, el jugador se ha ido o se ha salido de la imagen.
  */
 const PAUSA_SIN_MANOS = 3000;
+/** Desde este combo (el del ×2), perderlo se nota: sacudida, sonido y aviso. */
+const COMBO_IMPORTANTE = 8;
+/** Constante de tiempo (s) con la que el marcador «cuenta» hasta los puntos reales. */
+const SUAVIZADO_PUNTOS = 0.09;
 
 class VistaPartida extends Vista {
   /** @type {import('../motor/partitura.js').Cancion | null} */
@@ -53,6 +59,9 @@ class VistaPartida extends Vista {
   #voz = null;
   /** Modo realidad aumentada: la pista se dibuja sobre la imagen de la cámara. */
   #modoAR = false;
+  /** Puntos reales y los que se ven en el marcador mientras suben. */
+  #puntosReales = 0;
+  #puntosVistos = 0;
   #observadorAR = new ResizeObserver(() => this.#ajustarAR());
 
   /** @param {string} selector */
@@ -71,14 +80,25 @@ class VistaPartida extends Vista {
           </div>
           <dl class="marcador-datos">
             <div><dt>Puntos</dt><dd class="dato-puntos">0</dd></div>
-            <div><dt>Combo</dt><dd><span class="dato-combo">0</span> <span class="dato-multiplicador"></span></dd></div>
+            <div class="marcador-combo"><dt>Combo</dt><dd><span class="dato-combo">0</span> <span class="dato-multiplicador"></span></dd></div>
             <div><dt>Precisión</dt><dd class="dato-precision">100,0 %</dd></div>
           </dl>
           <p class="indicador-voz" hidden><span aria-hidden="true">🎤</span> <span class="texto-voz">Di «pausa»</span></p>
           <button class="boton boton-pausa" type="button" aria-label="Pausa (Esc)">❚❚</button>
         </header>
         <div class="area-juego">
+          <!-- A los lados de la pista: se enciende según sube el multiplicador. -->
+          <div class="mosaico-partida" data-nivel="1">${mosaico({ columnas: 16, filas: 8, semilla: cancion })}</div>
           <tb-pista class="pista"></tb-pista>
+          <!-- Lo mismo que el marcador, en grande: los lectores de pantalla usan el marcador. -->
+          <div class="panel-combo" aria-hidden="true">
+            <span class="combo-etiqueta">Combo</span>
+            <span class="combo-numero">0</span>
+            <span class="combo-multiplicador">×1</span>
+            <span class="combo-barra"><span class="combo-relleno"></span></span>
+            <span class="combo-siguiente"></span>
+            <span class="combo-aviso"></span>
+          </div>
           <aside class="panel-camara" aria-label="Cámara" hidden>
             <tb-camara esqueleto></tb-camara>
             <p class="estado-camara" role="status"></p>
@@ -305,6 +325,9 @@ class VistaPartida extends Vista {
     pista.pulso = segundosPorPulso(this.#cancion.bpm);
     pista.setAttribute('antelacion', String(this.app.ajustes.datos.antelacion));
     pista.reiniciar();
+    this.#puntosVistos = 0;
+    this.#el('.dato-puntos').textContent = '0';
+    this.#el('.combo-aviso').textContent = '';
     this.#actualizarMarcador(partida.puntuacion.resumen);
 
     this.#teclado.conectar();
@@ -315,7 +338,11 @@ class VistaPartida extends Vista {
     if (audio.contexto.state === 'suspended') await audio.reanudar(); // si se reinicia desde la pausa
 
     this.#ultimaManoVista = performance.now();
+    let anterior = performance.now();
     const fotograma = () => {
+      const ahora = performance.now();
+      this.#subirPuntos((ahora - anterior) / 1000);
+      anterior = ahora;
       const { t } = partida.fotograma();
       pista.dibujar(t, partida.manos, this.#conCamara ? this.#puntos : null);
       if (this.#estado === 'jugando' || this.#estado === 'pausa') this.#bucle = requestAnimationFrame(fotograma);
@@ -323,15 +350,23 @@ class VistaPartida extends Vista {
     this.#bucle = requestAnimationFrame(fotograma);
   }
 
-  /** @param {{ juicio: import('../motor/juez.js').Juicio, resumen: import('../motor/puntuacion.js').Resumen }} detalle */
-  #alJuzgar({ juicio, resumen }) {
+  /** @param {import('../motor/partida.js').DetalleJuzgada} detalle */
+  #alJuzgar({ juicio, puntos, resumen, subeNivel, premio, comboRoto }) {
+    const sacudir = comboRoto >= COMBO_IMPORTANTE;
     // Suena al acertar la cabeza (en el pulso de la nota); al terminar de mantener, otra vez.
     if (juicio.calificacion !== 'fallo') {
       const cuando = juicio.tipo === 'cola' ? juicio.nota.tiempo + juicio.nota.duracion : juicio.nota.tiempo;
-      this.app.audio.tocarAcierto(juicio.nota.carril, cuando);
+      this.app.audio.tocarAcierto(juicio.nota.carril, cuando, juicio.calificacion === 'perfecto');
+      if (subeNivel || premio) this.app.audio.tocarSubida(cuando);
     }
-    /** @type {any} */ (this.querySelector('tb-pista')).marcar(juicio);
+    if (sacudir) this.app.audio.tocarRotura();
+    /** @type {import('../componentes/tb-pista.js').TbPista} */ (this.querySelector('tb-pista'))
+      .marcar(juicio, { puntos, multiplicador: resumen.multiplicador, subeNivel, sacudir });
     this.#actualizarMarcador(resumen);
+    this.#animarCombo({ acierto: juicio.calificacion !== 'fallo', subeNivel });
+    if (premio) this.#avisar(`¡Racha de ${resumen.combo}! +${numero(premio)}`);
+    else if (subeNivel) this.#avisar(`¡Puntos ×${resumen.multiplicador}!`);
+    else if (sacudir) this.#avisar(`Combo de ${comboRoto} perdido`, true);
     // Pausa automática: se ha fallado una nota y hace rato que la cámara no ve manos.
     const teclas = this.#teclado.estado;
     if (
@@ -345,10 +380,52 @@ class VistaPartida extends Vista {
 
   /** @param {import('../motor/puntuacion.js').Resumen} r */
   #actualizarMarcador(r) {
-    this.#el('.dato-puntos').textContent = numero(r.puntos);
+    this.#puntosReales = r.puntos; // se escriben en #subirPuntos
     this.#el('.dato-combo').textContent = String(r.combo);
     this.#el('.dato-multiplicador').textContent = r.multiplicador > 1 ? `×${r.multiplicador}` : '';
     this.#el('.dato-precision').textContent = porcentaje(r.precision);
+
+    const nivel = nivelCombo(r.combo);
+    this.#el('.mosaico-partida').dataset.nivel = String(nivel.multiplicador);
+    this.#el('.combo-numero').textContent = String(r.combo);
+    this.#el('.combo-multiplicador').textContent = `×${nivel.multiplicador}`;
+    this.#el('.combo-relleno').style.transform = `scaleX(${nivel.progreso})`;
+    this.#el('.combo-siguiente').textContent = nivel.siguiente === null
+      ? '¡Nivel máximo!'
+      : `${nivel.faltan} más para ×${nivel.siguiente}`;
+    this.#el('.panel-combo').classList.toggle('con-multiplicador', nivel.multiplicador > 1);
+  }
+
+  /** El marcador sube contando hasta los puntos reales. @param {number} dt */
+  #subirPuntos(dt) {
+    if (this.#puntosVistos === this.#puntosReales) return;
+    const falta = this.#puntosReales - this.#puntosVistos;
+    this.#puntosVistos = movimientoReducido() || falta < 5
+      ? this.#puntosReales
+      : this.#puntosVistos + falta * (1 - Math.exp(-dt / SUAVIZADO_PUNTOS));
+    this.#el('.dato-puntos').textContent = numero(Math.round(this.#puntosVistos));
+  }
+
+  /** Golpe de tamaño en el combo, y más grande en el multiplicador si sube. @param {{ acierto: boolean, subeNivel: boolean }} que */
+  #animarCombo({ acierto, subeNivel }) {
+    if (!acierto || movimientoReducido()) return;
+    const golpe = (/** @type {string} */ selector, /** @type {number} */ escala, /** @type {number} */ duration) =>
+      this.#el(selector).animate([{ transform: `scale(${escala})` }, { transform: 'scale(1)' }], { duration, easing: 'ease-out' });
+    golpe('.combo-numero', 1.18, 140);
+    if (subeNivel) {
+      golpe('.combo-multiplicador', 1.6, 380);
+      golpe('.dato-multiplicador', 1.6, 380);
+    }
+  }
+
+  /** Aviso breve bajo el combo. @param {string} texto @param {boolean} [malo] */
+  #avisar(texto, malo = false) {
+    const aviso = this.#el('.combo-aviso');
+    aviso.textContent = texto;
+    aviso.classList.toggle('malo', malo);
+    for (const animacion of aviso.getAnimations()) animacion.cancel();
+    // Opacidad, no movimiento: también vale con movimiento reducido.
+    aviso.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1600, fill: 'forwards' });
   }
 
   /** @param {import('../motor/puntuacion.js').Resumen} resumen */

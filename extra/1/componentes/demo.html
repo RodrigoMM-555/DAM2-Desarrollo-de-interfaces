@@ -9,14 +9,14 @@
     <style>
       body { display: block; }
       main { width: min(100%, 1100px); margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-      .ficha-componente { margin-bottom: 2rem; padding: 1.25rem 1.5rem; border: 1px solid var(--color-borde); border-radius: var(--radio); background: rgb(36 26 63 / 0.85); }
+      .ficha-componente { margin-bottom: 2rem; padding: 1.25rem 1.5rem; border: 1px solid var(--color-borde); border-radius: var(--radio); background: var(--color-superficie); }
       .ficha-componente h2 code { color: var(--color-acento); }
       .rejilla-demo { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr); gap: 1.25rem; align-items: start; }
       .controles { display: grid; gap: 0.75rem; }
       .controles label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.4rem; font-size: 0.92rem; }
       .controles input[type="range"] { flex-basis: 100%; accent-color: var(--color-acento); }
-      .registro { min-height: 6rem; max-height: 10rem; overflow: auto; margin: 0; padding: 0.6rem; border-radius: 8px; background: #0b0816; font-size: 0.85rem; color: var(--color-texto-suave); }
-      tb-pista { height: 380px; border-radius: 12px; background: #120d22; }
+      .registro { min-height: 6rem; max-height: 10rem; overflow: auto; margin: 0; padding: 0.6rem; border-radius: 8px; background: var(--color-fondo); font-size: 0.85rem; color: var(--color-texto-suave); }
+      tb-pista { height: 380px; border-radius: 12px; background: var(--color-fondo); }
       .zona-botones { display: flex; gap: 0.75rem; flex-wrap: wrap; padding: 1.5rem; border: 2px dashed var(--color-borde-control); border-radius: 12px; }
       @media (max-width: 800px) { .rejilla-demo { grid-template-columns: 1fr; } }
     </style>
@@ -106,7 +106,8 @@
       $('antelacion').addEventListener('input', (e) => { pista.antelacion = e.target.value; $('s-antelacion').textContent = e.target.value; });
       $('transparente').addEventListener('change', (e) => (pista.transparente = e.target.checked));
       $('marcar').addEventListener('click', () =>
-        pista.marcar({ nota: { id: 99, tiempo: 0, mano: 'i', carril: carril('mano-i') ?? 0, duracion: 0, pulso: 0 }, tipo: 'cabeza', calificacion: 'perfecto', tiempo: 0, entrada: 0 }));
+        pista.marcar({ nota: { id: 99, tiempo: 0, mano: 'i', carril: carril('mano-i') ?? 0, duracion: 0, pulso: 0 }, tipo: 'cabeza', calificacion: 'perfecto', tiempo: 0, entrada: 0 },
+          { puntos: 1200, multiplicador: 4, subeNivel: true }));
       pista.addEventListener('marcada', (e) => anotar('registro-pista', `marcada → ${e.detail.juicio.calificacion}`));
 
       // ── tb-camara: mano sintética (21 puntos) que va y viene ──

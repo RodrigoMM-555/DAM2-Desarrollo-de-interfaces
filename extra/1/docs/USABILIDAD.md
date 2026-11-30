@@ -30,7 +30,7 @@ quien no pueda o no quiera usar la cámara.
 |---|---|
 | Adecuación a la tarea | Una pantalla por tarea: elegir canción, jugar, ver resultados, calibrar, ajustar, crear partitura |
 | Autodescripción | Cada pantalla dice qué hacer: "Para empezar, pulsa Espacio, levanta las dos manos o di «empezar»" |
-| Conformidad con las expectativas | Esc pausa, ← Menú arriba a la izquierda, botón principal con degradado, los carriles se leen de izquierda a derecha como el teclado (A S D F / J K L Ñ) |
+| Conformidad con las expectativas | Esc pausa, ← Menú arriba a la izquierda, botón principal amarillo, los carriles se leen de izquierda a derecha como el teclado (A S D F / J K L Ñ) |
 | Facilidad de aprendizaje | Ayuda "Cómo se juega", dificultad Fácil, calibración guiada paso a paso |
 | Controlabilidad | Pausa en cualquier momento (teclado, botón, voz, gesto, al perder el foco); reiniciar y salir desde la pausa |
 | Tolerancia a errores | Partituras validadas antes de jugar; confirmación al borrar récords; pausa automática si la cámara pierde las manos |
@@ -43,7 +43,7 @@ quien no pueda o no quiera usar la cámara.
 | 1. Visibilidad del estado | Marcador en directo; punto que muestra dónde ve la cámara tu mano; "Escuchando" en el indicador de voz |
 | 2. Relación con el mundo real | Las notas tienen forma de mano izquierda/derecha; el vídeo en espejo |
 | 3. Control y libertad | Pausa, reiniciar, salir; ← Menú en todas las pantallas |
-| 4. Consistencia | Mismos botones, colores y posiciones en todas las pantallas; azul = izquierda siempre |
+| 4. Consistencia | Mismos botones, colores y posiciones en todas las pantallas; I = izquierda y D = derecha siempre, con el mismo color en toda la paleta |
 | 5. Prevención de errores | Validación de partituras; histéresis para que la mano no "parpadee" entre carriles |
 | 6. Reconocer antes que recordar | Las teclas de cada mano siempre visibles al pie de la partida |
 | 7. Flexibilidad y eficiencia | Atajos (Espacio, Esc), voz y gestos para usuarios avanzados |
@@ -105,22 +105,39 @@ jerga técnica. Los detalles técnicos van a la consola.
 Calificaciones en la partida: una palabra (¡Perfecto!, Bien, Justo, Fallo),
 grande y con color, porque se leen en una fracción de segundo.
 
+**Mejora a partir de un comentario de uso:** en la calibración, «Guardar y
+jugar» era el último paso y había que bajar para encontrarlo. Ahora está justo
+debajo de la cámara, cuya imagen se adapta a la altura de la ventana, y sigue a
+la vista al bajar (en pantallas estrechas, en una barra fija abajo).
+
 ## 7. Aspecto: colores y fuentes
 
 - **Fuentes del sistema** (`system-ui`): se leen bien en cada sistema operativo y no hay que descargar nada. Títulos en negrita gruesa; texto a 16 px con interlineado 1,5.
 - **Paleta oscura** (noche): reduce el deslumbramiento durante la partida y hace resaltar las notas.
-- **Azul (izquierda) y naranja (derecha)**: pareja que distinguen también las personas con daltonismo; además las manos llevan forma (pulgar) y letra (I/D).
+- **Dos colores principales, uno por mano** (por defecto, azul y naranja), usados en toda la interfaz y en la decoración de baldosas, sin degradados. Las manos llevan además forma (pulgar) y letra (I/D).
+- **Cinco paletas** en Ajustes. Con una simulación de daltonismo (Machado et al., 2009) se mide la diferencia de color ΔE (CIE76) de cada pareja. Se considera distinguible desde 40, un criterio propio y exigente porque las notas se mueven. Es orientativo y no sustituye la prueba con personas:
+
+| Paleta | Protanopia | Deuteranopia | Tritanopia | Acromatopsia |
+|---|---|---|---|---|
+| Azul y naranja | 70 ✓ | 80 ✓ | 80 ✓ | 4 |
+| Verde y morado | 70 ✓ | 58 ✓ | 41 ✓ | 18 |
+| Turquesa y coral | 28 | 37 | 108 ✓ | 15 |
+| Lima y violeta | 102 ✓ | 92 ✓ | 28 | 20 |
+| Blanco y gris | 42 ✓ | 43 ✓ | 42 ✓ | 42 ✓ |
+
+Contraste de la paleta por defecto (las pruebas comprueban que los dos colores de todas las paletas llegan a 4,5:1):
+
 - **Contraste medido** (se comprueba en cada ejecución de las pruebas leyendo `estilo.css`):
 
 | Par | Contraste | Mínimo |
 |---|---|---|
-| Texto / fondo | 16,32:1 | 4,5 |
-| Texto suave / superficie | 9,17:1 | 4,5 |
-| Azul / fondo · Naranja / fondo | 7,09:1 · 8,48:1 | 4,5 |
-| Texto oscuro sobre azul / naranja | 7,09:1 · 8,48:1 | 4,5 |
-| Error / superficie | 6,49:1 | 4,5 |
-| Borde de control / superficie | 4,13:1 | 3 (era 1,71:1: corregido) |
-| Foco / fondo | 12,91:1 | 3 |
+| Texto / fondo | 15,20:1 | 4,5 |
+| Texto suave / superficie | 9,08:1 | 4,5 |
+| Azul / fondo · Naranja / fondo | 6,68:1 · 7,63:1 | 4,5 |
+| Texto oscuro sobre azul / naranja | 6,68:1 · 7,63:1 | 4,5 |
+| Error / superficie | 6,56:1 | 4,5 |
+| Borde de control / superficie | 4,76:1 | 3 (era 1,71:1: corregido) |
+| Foco / fondo | 10,37:1 | 3 |
 
 ### Esquemas (wireframes)
 

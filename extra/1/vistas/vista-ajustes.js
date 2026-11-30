@@ -4,7 +4,10 @@
  * Cada cambio se guarda y se aplica al momento (no hay botón "Guardar" que
  * olvidar); un aviso discreto confirma que se ha guardado.
  */
-import { Vista } from './vista.js';
+import { Vista, escapar } from './vista.js';
+import { mosaico } from './baldosas.js';
+import { PALETAS } from '../servicios/paletas.js';
+import { TIPOS, tiposDistinguibles } from '../servicios/daltonismo.js';
 import { ANTELACION } from '../servicios/ajustes.js';
 import { vozDisponible } from '../entrada/voz.js';
 
@@ -19,6 +22,14 @@ class VistaAjustes extends Vista {
           <h1>Ajustes</h1>
         </header>
         <form class="ajustes" novalidate>
+          <fieldset>
+            <legend>Colores</legend>
+            <div class="paletas">${PALETAS.map((p) => opcionPaleta(p, p.id === a.paleta)).join('')}</div>
+            <p class="nota">Protanopia y deuteranopia: se confunden sobre todo rojos y verdes. Tritanopia: azules y
+              amarillos. Acromatopsia: no se ven los colores. Está calculado con una simulación, así que es
+              orientativo: elige la que mejor distingas. Las manos llevan siempre una I o una D.</p>
+          </fieldset>
+
           <fieldset>
             <legend>Sonido</legend>
             <label class="campo-deslizador">
@@ -46,7 +57,7 @@ class VistaAjustes extends Vista {
             <legend>Accesibilidad</legend>
             <label class="interruptor">
               <input type="checkbox" name="reducirMovimiento" ${a.reducirMovimiento ? 'checked' : ''} />
-              <span>Reducir movimiento (sin destellos ni deslizamientos)</span>
+              <span>Reducir movimiento (sin fichas, sacudidas ni deslizamientos)</span>
             </label>
             <p class="nota">Se activa solo si tu sistema ya lo pide. El juego se puede jugar entero con el teclado.</p>
           </fieldset>
@@ -106,6 +117,7 @@ class VistaAjustes extends Vista {
     /** @type {any} */
     const cambio = {};
     if (entrada.type === 'checkbox') cambio[name] = entrada.checked;
+    else if (entrada.type === 'radio') cambio[name] = entrada.value;
     else if (name === 'antelacion') cambio[name] = Number(entrada.value);
     else cambio[name] = Number(entrada.value) / 100;
     this.app.ajustes.guardar(cambio);
@@ -132,6 +144,25 @@ class VistaAjustes extends Vista {
     const aviso = /** @type {HTMLElement} */ (this.querySelector('.aviso-guardado'));
     aviso.textContent = `✓ ${texto}`;
   }
+}
+
+/**
+ * Una paleta para elegir. La etiqueta redefine los dos colores, así que su
+ * muestra se ve con los suyos y no con los de la paleta activa.
+ * @param {import('../servicios/paletas.js').Paleta} p
+ * @param {boolean} elegida
+ */
+function opcionPaleta(p, elegida) {
+  const tipos = tiposDistinguibles(p.izquierda, p.derecha);
+  const texto = tipos.length === TIPOS.length
+    ? 'todos los tipos de daltonismo, también acromatopsia'
+    : new Intl.ListFormat('es').format(tipos);
+  return `
+    <label class="paleta" style="--color-izquierda: ${p.izquierda}; --color-derecha: ${p.derecha}">
+      <span class="paleta-muestra">${mosaico({ columnas: 4, filas: 1, semilla: 'muestra', manos: [[1, 0, 'i'], [2, 0, 'd']] })}</span>
+      <span class="paleta-nombre"><input type="radio" name="paleta" value="${p.id}" ${elegida ? 'checked' : ''} /> ${escapar(p.nombre)}</span>
+      <span class="nota">Se distingue con: ${texto}.</span>
+    </label>`;
 }
 
 /** 2 → "2,0 s" @param {number} s */

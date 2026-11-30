@@ -1,5 +1,6 @@
 // @ts-check
 import { Vista, escapar, numero, porcentaje, NOMBRES_DIFICULTAD } from './vista.js';
+import { mosaico } from './baldosas.js';
 import { EntradaVoz, hablar, vozDisponible } from '../entrada/voz.js';
 
 /** Resumen de la última partida. */
@@ -20,12 +21,21 @@ class VistaResultados extends Vista {
     }
     const { cancion, dificultad, resumen: r, nuevoRecord } = resultado;
     const fila = (/** @type {string} */ clase, /** @type {string} */ nombre, /** @type {number} */ n) =>
-      `<tr class="${clase}"><th scope="row">${nombre}</th><td>${n}</td></tr>`;
+      `<tr class="${clase}"><th scope="row">${nombre}</th>
+        <td class="celda-barra" aria-hidden="true"><span class="barra-calificacion" style="width: ${r.juzgadas ? (n / r.juzgadas) * 100 : 0}%"></span></td>
+        <td>${n}</td></tr>`;
+    const sinFallos = r.juzgadas > 0 && r.cuenta.fallo === 0;
     this.innerHTML = `
       <section class="pantalla resultados">
         <h1>${escapar(cancion.titulo)} <span class="subtitulo">${escapar(NOMBRES_DIFICULTAD[dificultad] ?? dificultad)}</span></h1>
-        <div class="nota-final nota-${r.nota}" aria-label="Nota final ${r.nota}">${r.nota}</div>
+        <div class="resultado-cuerpo">
+        <div class="resultado-nota">
+        ${mosaico({ columnas: 5, filas: 5, semilla: cancion.id })}
+        <div class="nota-final nota-${r.nota}" role="img" aria-label="Nota final ${r.nota}">${r.nota}</div>
+        </div>
+        <div>
         ${nuevoRecord ? '<p class="nuevo-record" role="status">¡Nuevo récord!</p>' : ''}
+        ${sinFallos ? '<p class="nuevo-record">¡Sin fallos!</p>' : ''}
         <dl class="datos-resultado">
           <div><dt>Puntos</dt><dd>${numero(r.puntos)}</dd></div>
           <div><dt>Precisión</dt><dd>${porcentaje(r.precision)}</dd></div>
@@ -40,6 +50,8 @@ class VistaResultados extends Vista {
             ${fila('c-fallo', 'Fallo', r.cuenta.fallo)}
           </tbody>
         </table>
+        </div>
+        </div>
         <nav class="acciones">
           <a class="boton boton-principal" href="#/partida/${encodeURIComponent(cancion.id)}/${encodeURIComponent(dificultad)}">Repetir</a>
           <a class="boton" href="#/canciones">Otra canción</a>

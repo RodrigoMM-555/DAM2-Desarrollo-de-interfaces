@@ -165,7 +165,7 @@ En mi proyecto uso deslizadores con `<output>` para valores continuos, casillas 
 
 ### g) Se ha diseñado el aspecto de la interfaz de usuario (colores y fuentes entre otros) atendiendo a su legibilidad.
 
-En mi proyecto todos los textos superan 6:1 de contraste (mínimo 4,5:1) y los controles y el foco superan 3:1; uso fuentes del sistema a 16 px con interlineado 1,5; y azul y naranja, que distinguen las personas con daltonismo, más forma y letra para no depender del color. Tabla en `USABILIDAD.md` §7; se comprueba automáticamente leyendo `estilo.css`.
+En mi proyecto todos los textos superan 4,5:1 de contraste en las cinco paletas (6:1 en la paleta por defecto sobre el fondo) y los controles y el foco superan 3:1; uso fuentes del sistema a 16 px con interlineado 1,5; y cinco paletas para elegir, con una simulación que indica con qué tipos de daltonismo se distinguen; la de por defecto es azul y naranja, que distinguen las personas con daltonismo, más forma y letra para no depender del color. Tabla en `USABILIDAD.md` §7; se comprueba automáticamente leyendo `estilo.css`.
 
 ### h) Se ha verificado que los mensajes generados por la aplicación son adecuados en extensión y claridad.
 

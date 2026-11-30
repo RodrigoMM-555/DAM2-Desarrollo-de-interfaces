@@ -17,6 +17,7 @@ export const ARCHIVOS_DE_PRUEBAS = [
   'entrada/voz-gestos.prueba.js',
   'servicios/records.prueba.js',
   'servicios/ajustes.prueba.js',
+  'servicios/paletas.prueba.js',
   'servicios/accesibilidad.prueba.js',
   'nucleo/enrutador.prueba.js',
 ];

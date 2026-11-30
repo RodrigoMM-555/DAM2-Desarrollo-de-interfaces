@@ -1,33 +1,40 @@
 <!DOCTYPE html>
 <!--
-  rocodrigo | Creador de plantillas CSS accesibles (WCAG 2.2)
+  rocodrigo | Creador de identidades gráficas accesibles (WCAG 2.2)
   UD04 · Diseño de interfaces gráficas
 
   El orden del código es el orden de lectura y de tabulación.
-  Convenciones que usa el JavaScript:
-    name="<variable>"        cada control del editor es una variable CSS (--<variable>)
-    error-<id del campo>     zona de error de cada campo
-    selector-<id del campo>  selector de color de cada campo hex
-  Los valores escritos en el HTML son la plantilla de partida «rocodrigo».
+  Los campos del editor no están aquí: los crea js/formulario.js
+  a partir de la lista de js/definicion.js.
 -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Creador de plantillas accesibles · rocodrigo</title>
+  <title>Creador de identidades accesibles · rocodrigo</title>
   <link rel="stylesheet" href="css/estilo.css">
-  <!-- CSS de la vista previa: lo escribe js/editor.js con cada cambio -->
-  <style id="estilo-vista"></style>
 </head>
 <body>
 
-  <!-- =========================================================
-       Cabecera
-       ========================================================= -->
+  <!-- Filtros que simulan distintos tipos de visión (Machado y otros, 2009) -->
+  <svg class="filtros" aria-hidden="true" focusable="false">
+    <filter id="protanopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="deuteranopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="tritanopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="acromatopsia" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </svg>
+
   <header>
-    <h1>Creador de plantillas accesibles</h1>
-    <p>Diseña tu plantilla CSS (colores, tamaños, estados y formas), mira cómo queda
-      y comprueba al momento si cumple WCAG 2.2 AA.</p>
+    <h1>Creador de identidades accesibles</h1>
+    <p>Diseña tu marca completa, mírala en páginas reales y comprueba si cumple WCAG 2.2 AA.</p>
   </header>
 
   <main>
@@ -38,16 +45,13 @@
     <section aria-labelledby="titulo-plantillas">
       <h2 id="titulo-plantillas">Mis plantillas</h2>
 
-      <div class="plantillas-acciones">
-        <div class="grupo-acciones">
+      <div class="acciones">
+        <div>
           <label for="lista-plantillas">Plantilla</label>
           <div class="fila-controles">
             <select id="lista-plantillas">
-              <optgroup label="De partida">
-                <option value="partida:rocodrigo">rocodrigo</option>
-                <option value="partida:neutra">Neutra</option>
-              </optgroup>
-              <!-- Las opciones de este grupo las crea js/almacen.js -->
+              <!-- Las opciones las crea js/almacen.js -->
+              <optgroup id="grupo-partida" label="De partida"></optgroup>
               <optgroup id="grupo-guardadas" label="Mis plantillas"></optgroup>
             </select>
             <button type="button" id="cargar-plantilla">Cargar</button>
@@ -55,7 +59,7 @@
           </div>
         </div>
 
-        <form id="formulario-guardar" class="grupo-acciones" novalidate>
+        <form id="formulario-guardar" novalidate>
           <label for="nombre-plantilla">Nombre para guardar</label>
           <div class="fila-controles">
             <input type="text" id="nombre-plantilla" autocomplete="off"
@@ -65,368 +69,265 @@
           <p id="ayuda-nombre-plantilla" class="ayuda">Se guarda en este navegador.</p>
           <p id="error-nombre-plantilla" class="error" role="alert"></p>
         </form>
+
+        <div>
+          <label for="importar-json">Importar plantilla (.json)</label>
+          <input type="file" id="importar-json" accept=".json,application/json" aria-describedby="error-importar-json">
+          <p id="error-importar-json" class="error" role="alert"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. Punto de partida: estilos rápidos y paletas
+         ========================================================= -->
+    <section aria-labelledby="titulo-partida">
+      <h2 id="titulo-partida">Punto de partida</h2>
+
+      <div class="acciones">
+        <div>
+          <label for="estilo-rapido">Estilo rápido</label>
+          <div class="fila-controles">
+            <select id="estilo-rapido" aria-describedby="ayuda-estilo"></select>
+            <button type="button" id="aplicar-estilo">Aplicar estilo</button>
+          </div>
+          <p id="ayuda-estilo" class="ayuda">Cambia formas, sombras, letra y espacios, pero no los colores.</p>
+        </div>
+
+        <div>
+          <label for="combinacion">Paleta a partir del color principal</label>
+          <div class="fila-controles">
+            <select id="combinacion" aria-describedby="ayuda-paleta"></select>
+            <button type="button" id="aplicar-paleta">Aplicar paleta</button>
+          </div>
+          <p id="ayuda-paleta" class="ayuda">Cambia los colores de marca secundario y de acento.</p>
+        </div>
       </div>
 
-      <!-- Confirmaciones: guardada, cargada, borrada... -->
-      <p id="estado-plantillas" class="estado-mensaje" role="status"></p>
+      <details class="grupo">
+        <summary>Ver la paleta propuesta y sus tonos</summary>
+        <div id="paleta-propuesta"></div>
+      </details>
     </section>
 
     <!-- Zona de trabajo: editor + columna derecha. Es su propio contenedor
          para que la columna fija (sticky) no baje más allá del editor. -->
     <div class="zona-trabajo">
 
-    <!-- =========================================================
-         2. Editor
-         ========================================================= -->
-    <section aria-labelledby="titulo-editor">
-      <h2 id="titulo-editor">Editor</h2>
-      <p id="ayuda-colores" class="ayuda">Los cambios se ven al momento en la vista previa.
-        Colores en formato #RRGGBB o con el selector; tamaños en px.</p>
-
-      <form id="formulario-editor" novalidate>
-
-        <fieldset>
-          <legend>Colores base</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="color-fondo">Fondo de la página</label>
-              <div class="fila-color">
-                <input type="text" id="color-fondo" name="color-fondo" value="#EDF4F2" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-fondo">
-                <input type="color" id="selector-color-fondo" aria-label="Elegir fondo de la página">
-              </div>
-              <p id="error-color-fondo" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-superficie">Superficie (tarjetas)</label>
-              <div class="fila-color">
-                <input type="text" id="color-superficie" name="color-superficie" value="#FFFFFF" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-superficie">
-                <input type="color" id="selector-color-superficie" aria-label="Elegir superficie (tarjetas)">
-              </div>
-              <p id="error-color-superficie" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-texto">Texto</label>
-              <div class="fila-color">
-                <input type="text" id="color-texto" name="color-texto" value="#172033" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-texto">
-                <input type="color" id="selector-color-texto" aria-label="Elegir texto">
-              </div>
-              <p id="error-color-texto" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-secundario">Texto secundario</label>
-              <div class="fila-color">
-                <input type="text" id="color-secundario" name="color-secundario" value="#5B6678" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-secundario">
-                <input type="color" id="selector-color-secundario" aria-label="Elegir texto secundario">
-              </div>
-              <p id="error-color-secundario" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-enlace">Enlaces</label>
-              <div class="fila-color">
-                <input type="text" id="color-enlace" name="color-enlace" value="#20544F" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-enlace">
-                <input type="color" id="selector-color-enlace" aria-label="Elegir enlaces">
-              </div>
-              <p id="error-color-enlace" class="error" role="alert"></p>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Botón principal</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="boton-fondo">Fondo del botón</label>
-              <div class="fila-color">
-                <input type="text" id="boton-fondo" name="boton-fondo" value="#31817B" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-fondo">
-                <input type="color" id="selector-boton-fondo" aria-label="Elegir fondo del botón">
-              </div>
-              <p id="error-boton-fondo" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-texto">Texto del botón</label>
-              <div class="fila-color">
-                <input type="text" id="boton-texto" name="boton-texto" value="#FFFFFF" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-texto">
-                <input type="color" id="selector-boton-texto" aria-label="Elegir texto del botón">
-              </div>
-              <p id="error-boton-texto" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-hover">Fondo del botón en hover</label>
-              <div class="fila-color">
-                <input type="text" id="boton-hover" name="boton-hover" value="#20544F" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-hover">
-                <input type="color" id="selector-boton-hover" aria-label="Elegir fondo del botón en hover">
-              </div>
-              <p id="error-boton-hover" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-active">Fondo del botón pulsado (active)</label>
-              <div class="fila-color">
-                <input type="text" id="boton-active" name="boton-active" value="#702B3D" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-active">
-                <input type="color" id="selector-boton-active" aria-label="Elegir fondo del botón pulsado">
-              </div>
-              <p id="error-boton-active" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-deshabilitado-fondo">Fondo del botón deshabilitado</label>
-              <div class="fila-color">
-                <input type="text" id="boton-deshabilitado-fondo" name="boton-deshabilitado-fondo" value="#E3E8E8" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-deshabilitado-fondo">
-                <input type="color" id="selector-boton-deshabilitado-fondo" aria-label="Elegir fondo del botón deshabilitado">
-              </div>
-              <p id="error-boton-deshabilitado-fondo" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-deshabilitado-texto">Texto del botón deshabilitado</label>
-              <div class="fila-color">
-                <input type="text" id="boton-deshabilitado-texto" name="boton-deshabilitado-texto" value="#5B6678" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-boton-deshabilitado-texto">
-                <input type="color" id="selector-boton-deshabilitado-texto" aria-label="Elegir texto del botón deshabilitado">
-              </div>
-              <p id="error-boton-deshabilitado-texto" class="error" role="alert"></p>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Formularios y mensajes</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="campo-fondo">Fondo de los campos</label>
-              <div class="fila-color">
-                <input type="text" id="campo-fondo" name="campo-fondo" value="#FFFFFF" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-campo-fondo">
-                <input type="color" id="selector-campo-fondo" aria-label="Elegir fondo de los campos">
-              </div>
-              <p id="error-campo-fondo" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="campo-borde">Borde de los campos</label>
-              <div class="fila-color">
-                <input type="text" id="campo-borde" name="campo-borde" value="#31817B" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-campo-borde">
-                <input type="color" id="selector-campo-borde" aria-label="Elegir borde de los campos">
-              </div>
-              <p id="error-campo-borde" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="campo-borde-hover">Borde de los campos en hover</label>
-              <div class="fila-color">
-                <input type="text" id="campo-borde-hover" name="campo-borde-hover" value="#20544F" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-campo-borde-hover">
-                <input type="color" id="selector-campo-borde-hover" aria-label="Elegir borde de los campos en hover">
-              </div>
-              <p id="error-campo-borde-hover" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-error">Mensajes de error</label>
-              <div class="fila-color">
-                <input type="text" id="color-error" name="color-error" value="#B34B43" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-error">
-                <input type="color" id="selector-color-error" aria-label="Elegir color de los mensajes de error">
-              </div>
-              <p id="error-color-error" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="color-exito">Mensajes de éxito</label>
-              <div class="fila-color">
-                <input type="text" id="color-exito" name="color-exito" value="#28744D" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-color-exito">
-                <input type="color" id="selector-color-exito" aria-label="Elegir color de los mensajes de éxito">
-              </div>
-              <p id="error-color-exito" class="error" role="alert"></p>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Foco</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="foco-color">Color del foco</label>
-              <div class="fila-color">
-                <input type="text" id="foco-color" name="foco-color" value="#20544F" autocomplete="off" spellcheck="false" aria-describedby="ayuda-colores error-foco-color">
-                <input type="color" id="selector-foco-color" aria-label="Elegir color del foco">
-              </div>
-              <p id="error-foco-color" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="foco-grosor">Grosor del foco (px)</label>
-              <input type="number" id="foco-grosor" name="foco-grosor" value="3" min="1" max="10" step="1" aria-describedby="error-foco-grosor">
-              <p id="error-foco-grosor" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="foco-separacion">Separación del foco (px)</label>
-              <input type="number" id="foco-separacion" name="foco-separacion" value="3" min="0" max="10" step="1" aria-describedby="error-foco-separacion">
-              <p id="error-foco-separacion" class="error" role="alert"></p>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Tipografía</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="fuente">Fuente</label>
-              <!-- Solo fuentes del sistema: no se carga nada de internet -->
-              <select id="fuente" name="fuente">
-                <option value='Ubuntu, "Segoe UI", Arial, sans-serif' selected>Ubuntu (rocodrigo)</option>
-                <option value="system-ui, sans-serif">Fuente del sistema</option>
-                <option value="Arial, Helvetica, sans-serif">Arial</option>
-                <option value='Georgia, "Times New Roman", serif'>Georgia (con serifa)</option>
-                <option value='"Courier New", monospace'>Courier New (monoespaciada)</option>
-              </select>
-            </div>
-            <div class="campo">
-              <label for="tamano-base">Texto base (px)</label>
-              <input type="number" id="tamano-base" name="tamano-base" value="16" min="10" max="40" step="1" aria-describedby="error-tamano-base">
-              <p id="error-tamano-base" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="tamano-pequeno">Texto pequeño (px)</label>
-              <input type="number" id="tamano-pequeno" name="tamano-pequeno" value="14" min="8" max="32" step="1" aria-describedby="error-tamano-pequeno">
-              <p id="error-tamano-pequeno" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="tamano-h1">Título 1 (px)</label>
-              <input type="number" id="tamano-h1" name="tamano-h1" value="36" min="16" max="96" step="1" aria-describedby="error-tamano-h1">
-              <p id="error-tamano-h1" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="tamano-h2">Título 2 (px)</label>
-              <input type="number" id="tamano-h2" name="tamano-h2" value="24" min="14" max="72" step="1" aria-describedby="error-tamano-h2">
-              <p id="error-tamano-h2" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="interlineado">Interlineado</label>
-              <input type="number" id="interlineado" name="interlineado" value="1.5" min="1" max="3" step="0.1" aria-describedby="error-interlineado">
-              <p id="error-interlineado" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="peso-titulos">Peso de los títulos</label>
-              <select id="peso-titulos" name="peso-titulos">
-                <option value="400">Normal (400)</option>
-                <option value="500">Medio (500)</option>
-                <option value="600">Seminegrita (600)</option>
-                <option value="700" selected>Negrita (700)</option>
-              </select>
-            </div>
-            <div class="campo campo-casilla">
-              <input type="checkbox" id="enlace-subrayado" name="enlace-subrayado" checked>
-              <label for="enlace-subrayado">Subrayar los enlaces</label>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Forma</legend>
-          <div class="rejilla-campos">
-            <div class="campo">
-              <label for="radio">Radio de las esquinas (px)</label>
-              <input type="number" id="radio" name="radio" value="10" min="0" max="40" step="1" aria-describedby="error-radio">
-              <p id="error-radio" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="borde-grosor">Grosor de los bordes (px)</label>
-              <input type="number" id="borde-grosor" name="borde-grosor" value="2" min="1" max="8" step="1" aria-describedby="error-borde-grosor">
-              <p id="error-borde-grosor" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-relleno-v">Relleno vertical de botones y campos (px)</label>
-              <input type="number" id="boton-relleno-v" name="boton-relleno-v" value="10" min="0" max="40" step="1" aria-describedby="error-boton-relleno-v">
-              <p id="error-boton-relleno-v" class="error" role="alert"></p>
-            </div>
-            <div class="campo">
-              <label for="boton-relleno-h">Relleno horizontal de los botones (px)</label>
-              <input type="number" id="boton-relleno-h" name="boton-relleno-h" value="18" min="0" max="60" step="1" aria-describedby="error-boton-relleno-h">
-              <p id="error-boton-relleno-h" class="error" role="alert"></p>
-            </div>
-          </div>
-        </fieldset>
-
-      </form>
-    </section>
-
-    <!-- Columna derecha: en escritorio se queda fija mientras se edita -->
-    <div class="columna-derecha">
-
       <!-- =========================================================
-           3. Accesibilidad
+           3. Editor
            ========================================================= -->
-      <section aria-labelledby="titulo-accesibilidad">
-        <h2 id="titulo-accesibilidad">Accesibilidad</h2>
-        <label for="medidor">Comprobaciones que cumplen</label>
-        <meter id="medidor" min="0" max="1" value="0"></meter>
-        <!-- El texto da la misma información que la barra -->
-        <p id="texto-medidor" class="texto-medidor" aria-live="polite"></p>
+      <section aria-labelledby="titulo-editor">
+        <h2 id="titulo-editor">Editor</h2>
 
-        <div id="bloque-avisos" class="aviso" hidden>
-          <h3>Recomendaciones (no cuentan en la barra)</h3>
-          <ul id="lista-avisos"></ul>
-        </div>
-
-        <h3>Comprobaciones (primero las que fallan)</h3>
-        <ul id="lista-comprobaciones" class="lista-criterios"></ul>
-      </section>
-
-      <!-- =========================================================
-           4. Vista previa
-           ========================================================= -->
-      <section aria-labelledby="titulo-vista">
-        <h2 id="titulo-vista">Vista previa</h2>
-        <p class="ayuda">Pasa el ratón, pulsa o llega con Tab al botón y a los campos para ver sus estados.</p>
-
-        <!-- Componentes reales con los estilos de la plantilla (#vista en estilo-vista) -->
-        <div id="vista" class="vista">
-          <h1>Título 1</h1>
-          <p>Texto de lectura sobre el fondo de la página con un <a href="#">enlace de ejemplo</a>.</p>
-          <p class="secundario">Texto secundario sobre el fondo.</p>
-
-          <div class="tarjeta">
-            <h2>Título 2 en una tarjeta</h2>
-            <p>Texto sobre la superficie con otro <a href="#">enlace</a>.</p>
-            <p class="secundario">Texto secundario en la tarjeta.</p>
-
-            <label for="vista-campo">Campo de ejemplo</label>
-            <input type="text" id="vista-campo" value="Texto escrito">
-
-            <label for="vista-campo-error">Campo con error</label>
-            <input type="text" id="vista-campo-error" value="#12" aria-invalid="true" aria-describedby="vista-mensaje-error">
-            <p id="vista-mensaje-error" class="mensaje-error">Error: escribe un color como #1565C0.</p>
-            <p class="mensaje-exito">Cambios guardados correctamente.</p>
-
-            <p class="botones-vista">
-              <button type="button">Botón principal</button>
-              <button type="button" disabled>Deshabilitado</button>
-            </p>
+        <div class="barra">
+          <div>
+            <label for="buscador">Buscar una opción</label>
+            <input type="search" id="buscador" autocomplete="off" aria-describedby="resultado-busqueda">
+          </div>
+          <div>
+            <label for="nivel-editor">Opciones</label>
+            <select id="nivel-editor">
+              <option value="basico">Básicas</option>
+              <option value="avanzado">Todas (avanzado)</option>
+            </select>
           </div>
         </div>
-      </section>
-    </div>
+        <p id="resultado-busqueda" class="ayuda" role="status"></p>
 
+        <div class="barra">
+          <fieldset class="modos">
+            <legend>Modo que editas y ves</legend>
+            <input type="radio" id="modo-claro" name="modo-edicion" value="claro" checked>
+            <label for="modo-claro">Claro</label>
+            <input type="radio" id="modo-oscuro-edicion" name="modo-edicion" value="oscuro">
+            <label for="modo-oscuro-edicion">Oscuro</label>
+          </fieldset>
+          <div class="botonera">
+            <button type="button" id="deshacer" class="boton-contorno" aria-keyshortcuts="Control+Z">Deshacer</button>
+            <button type="button" id="rehacer" class="boton-contorno" aria-keyshortcuts="Control+Y">Rehacer</button>
+          </div>
+        </div>
+        <p class="ayuda">Deja un campo vacío o pulsa «Auto» para usar su valor automático.
+          En modo oscuro solo cambian los colores; lo demás es común a los dos modos.</p>
+
+        <form id="formulario-editor" novalidate></form>
+        <noscript><p class="error">Activa JavaScript para usar el editor.</p></noscript>
+      </section>
+
+      <!-- Columna derecha: en escritorio se queda fija mientras se edita -->
+      <div class="columna-derecha">
+
+        <!-- =========================================================
+             4. Vista previa
+             ========================================================= -->
+        <section aria-labelledby="titulo-vista">
+          <h2 id="titulo-vista">Vista previa</h2>
+
+          <label for="medidor">Accesibilidad</label>
+          <meter id="medidor" min="0" max="1" value="0"></meter>
+          <!-- El texto da la misma información que la barra -->
+          <p class="texto-medidor"><span id="texto-medidor" role="status"></span>
+            <a href="#titulo-accesibilidad">Ver detalles</a></p>
+
+          <div class="barra">
+            <div>
+              <label for="pagina-vista">Página</label>
+              <select id="pagina-vista"></select>
+            </div>
+            <div>
+              <label for="dispositivo-vista">Dispositivo</label>
+              <select id="dispositivo-vista">
+                <option value="">Ancho disponible</option>
+                <option value="360">Móvil (360 px)</option>
+                <option value="768">Tablet (768 px)</option>
+                <option value="1280">Escritorio (1280 px)</option>
+              </select>
+            </div>
+            <div>
+              <label for="vision-vista">Simular visión</label>
+              <select id="vision-vista">
+                <option value="">Sin simulación</option>
+                <option value="protanopia">Protanopia (sin rojo)</option>
+                <option value="deuteranopia">Deuteranopia (sin verde)</option>
+                <option value="tritanopia">Tritanopia (sin azul)</option>
+                <option value="acromatopsia">Acromatopsia (sin color)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="campo-casilla">
+            <input type="checkbox" id="clic-editar">
+            <label for="clic-editar">Clic para editar: pulsa un elemento para abrir sus opciones</label>
+          </div>
+
+          <div id="zona-vista" class="zona-vista">
+            <iframe id="vista" class="vista" title="Vista previa de la identidad"></iframe>
+          </div>
+          <p id="medida-vista" class="ayuda"></p>
+        </section>
+      </div>
     </div>
     <!-- Fin de la zona de trabajo -->
 
     <!-- =========================================================
-         5. Exportar CSS
+         5. Accesibilidad
+         ========================================================= -->
+    <section aria-labelledby="titulo-accesibilidad">
+      <h2 id="titulo-accesibilidad" tabindex="-1">Accesibilidad</h2>
+
+      <div id="bloque-avisos" class="aviso" hidden>
+        <h3>Recomendaciones (no cuentan en la puntuación)</h3>
+        <ul id="lista-avisos"></ul>
+      </div>
+
+      <h3 id="titulo-fallos" tabindex="-1">Fallos</h3>
+      <p id="sin-fallos">No hay fallos en las comprobaciones automáticas. Revisa también la página con teclado y lector de pantalla.</p>
+      <button type="button" id="corregir-todo" hidden>Corregir todo</button>
+      <ul id="lista-fallos" class="lista-criterios"></ul>
+
+      <details class="grupo">
+        <summary id="resumen-correctos">Comprobaciones que cumplen</summary>
+        <ul id="lista-correctos" class="lista-criterios"></ul>
+      </details>
+
+      <details class="grupo">
+        <summary>Matriz de contraste</summary>
+        <!-- tabindex="0": con el teclado también se puede desplazar -->
+        <div class="tabla" tabindex="0" role="region" aria-labelledby="titulo-matriz">
+          <table>
+            <caption id="titulo-matriz">Color del texto (filas) sobre cada fondo (columnas), modo <span id="modo-matriz"></span></caption>
+            <thead><tr id="cabecera-matriz"></tr></thead>
+            <tbody id="cuerpo-matriz"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <h3>Páginas a 320 px y con más espaciado</h3>
+      <p>Prueba todas las páginas de ejemplo: adaptación a 320 px (1.4.10) y espaciado del texto (1.4.12).</p>
+      <button type="button" id="probar-paginas" class="boton-contorno">Probar las páginas</button>
+      <p id="estado-pruebas" class="texto-medidor" role="status"></p>
+      <ul id="lista-pruebas-paginas" class="lista-criterios"></ul>
+    </section>
+
+    <!-- =========================================================
+         6. Comparar
+         ========================================================= -->
+    <section aria-labelledby="titulo-comparar">
+      <h2 id="titulo-comparar">Comparar dos plantillas</h2>
+      <div class="barra">
+        <div>
+          <label for="comparar-a">Primera</label>
+          <select id="comparar-a"></select>
+        </div>
+        <div>
+          <label for="comparar-b">Segunda</label>
+          <select id="comparar-b"></select>
+        </div>
+        <button type="button" id="comparar">Comparar</button>
+      </div>
+
+      <div id="resultado-comparar" hidden>
+        <div id="vistas-comparar" class="vistas-comparar"></div>
+        <details class="grupo">
+          <summary id="resumen-diferencias">Ver diferencias</summary>
+          <div class="tabla" tabindex="0" role="region" aria-labelledby="titulo-diferencias">
+            <table>
+              <caption id="titulo-diferencias">Opciones con valores distintos</caption>
+              <thead><tr><th scope="col">Opción</th><th scope="col" id="cabecera-a"></th><th scope="col" id="cabecera-b"></th></tr></thead>
+              <tbody id="cuerpo-diferencias"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         7. Exportar
          ========================================================= -->
     <section aria-labelledby="titulo-exportar">
-      <h2 id="titulo-exportar">Exportar CSS</h2>
-      <label for="codigo-css">Código CSS de la plantilla (variables y estilos de los componentes)</label>
-      <textarea id="codigo-css" class="codigo" rows="14" readonly spellcheck="false"></textarea>
-      <div class="botonera">
-        <button type="button" id="copiar-css">Copiar CSS</button>
-        <button type="button" id="descargar-css" class="boton-contorno">Descargar .css</button>
+      <h2 id="titulo-exportar">Exportar</h2>
+      <div class="barra">
+        <div>
+          <label for="formato-exportar">Formato</label>
+          <select id="formato-exportar"></select>
+        </div>
+        <div class="botonera">
+          <button type="button" id="descargar-exportacion">Descargar</button>
+          <button type="button" id="copiar-exportacion" class="boton-contorno">Copiar</button>
+          <button type="button" id="ver-manual" class="boton-contorno">Ver manual (pestaña nueva)</button>
+        </div>
       </div>
+      <label for="codigo-exportar">Código</label>
+      <textarea id="codigo-exportar" class="codigo" rows="14" readonly spellcheck="false"></textarea>
     </section>
 
   </main>
 
-  <!-- =========================================================
-       Pie
-       ========================================================= -->
   <footer>
     <p>rocodrigo · UD04 Diseño de interfaces gráficas</p>
   </footer>
 
-  <!-- Orden: lógica sin DOM → ayudas comunes → editor → mis plantillas -->
+  <!-- Confirmaciones: guardada, corregido, deshecho... Siempre visibles abajo -->
+  <p id="estado-general" class="estado-general" role="status"></p>
+
+  <!-- Lógica sin DOM -->
   <script src="js/contraste.js"></script>
-  <script src="js/comprobaciones.js"></script>
+  <script src="js/colores.js"></script>
+  <script src="js/definicion.js"></script>
+  <script src="js/plantilla.js"></script>
   <script src="js/generador.js"></script>
+  <script src="js/comprobaciones.js"></script>
+  <script src="js/paginas.js"></script>
+  <script src="js/manual.js"></script>
+  <!-- Interfaz. inicio.js va el último -->
   <script src="js/comun.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/vista.js"></script>
   <script src="js/editor.js"></script>
+  <script src="js/accesibilidad.js"></script>
+  <script src="js/herramientas.js"></script>
   <script src="js/almacen.js"></script>
+  <script src="js/inicio.js"></script>
 </body>
 </html>

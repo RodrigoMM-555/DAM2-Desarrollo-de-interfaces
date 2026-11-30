@@ -7,18 +7,28 @@
  * reloj es el MotorAudio; en las pruebas, uno falso que avanzamos a mano.
  *
  * Eventos:
- * - `juzgada` → { juicio, puntos, resumen } por cada nota juzgada.
+ * - `juzgada` → { juicio, puntos, resumen, subeNivel, premio, comboRoto } por cada nota juzgada.
  * - `fin`     → { resumen } cuando ya no quedan notas y la canción acaba.
  */
 import { prepararNotas, segundosPorPulso } from './partitura.js';
 import { Juez } from './juez.js';
-import { Puntuacion } from './puntuacion.js';
+import { Puntuacion, premioRacha } from './puntuacion.js';
 
 /** @typedef {import('./juez.js').EstadoManos} EstadoManos */
 /** @typedef {import('./juez.js').Juicio} Juicio */
 
 /** Segundos de cortesía tras la última nota antes de terminar. */
 export const COLA_FINAL = 1.5;
+
+/**
+ * @typedef {object} DetalleJuzgada
+ * @property {Juicio} juicio
+ * @property {number} puntos Puntos ganados (con multiplicador y premio).
+ * @property {import('./puntuacion.js').Resumen} resumen
+ * @property {boolean} subeNivel El multiplicador acaba de subir.
+ * @property {number} premio Puntos del premio de racha (0 si no toca).
+ * @property {number} comboRoto Combo que se acaba de perder (0 si no se ha roto).
+ */
 
 export class Partida extends EventTarget {
   /** @type {import('./partitura.js').Nota[]} */
@@ -64,10 +74,19 @@ export class Partida extends EventTarget {
     if (this.terminada) return { t, juicios: [] };
     const juicios = this.juez.actualizar(t - this.#latencia, this.manos);
     for (const juicio of juicios) {
+      const antes = this.puntuacion.resumen;
       const puntos = this.puntuacion.registrar(juicio.calificacion);
-      this.dispatchEvent(
-        new CustomEvent('juzgada', { detail: { juicio, puntos, resumen: this.puntuacion.resumen } }),
-      );
+      const resumen = this.puntuacion.resumen;
+      /** @type {DetalleJuzgada} */
+      const detail = {
+        juicio,
+        puntos,
+        resumen,
+        subeNivel: resumen.multiplicador > antes.multiplicador,
+        premio: premioRacha(resumen.combo),
+        comboRoto: resumen.combo === 0 ? antes.combo : 0,
+      };
+      this.dispatchEvent(new CustomEvent('juzgada', { detail }));
     }
     if (t >= this.fin && this.juez.pendientes === 0) {
       this.terminada = true;

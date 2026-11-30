@@ -7,7 +7,9 @@
  * 3. Comprobar izquierda/derecha: levantar solo la izquierda y luego solo la
  *    derecha. Si la cámara las da al revés, se intercambian (también hay un
  *    botón para hacerlo a mano).
- * 4. Guardar: a partir de ahí se juega con la cámara.
+ *
+ * «Guardar y jugar» está justo debajo de la cámara, siempre a la vista: se
+ * puede guardar sin recorrer todos los pasos.
  */
 import { Vista } from './vista.js';
 import { decidirEspejo, estimarLatencia } from '../entrada/calibracion.js';
@@ -55,50 +57,50 @@ class VistaCalibracion extends Vista {
         </header>
         <div class="calibracion-rejilla">
           <div class="calibracion-imagen">
+            <div class="calibracion-visor">
             <tb-camara esqueleto></tb-camara>
             <div class="camara-apagada">
               <p>Siéntate delante del ordenador, con las manos a la altura del pecho.</p>
               <button class="boton boton-principal" type="button" data-accion="activar">Activar cámara</button>
               <p class="nota">La imagen se analiza en tu ordenador con MediaPipe y no se envía a ningún sitio.</p>
             </div>
-            <p class="lectura" aria-live="polite"></p>
+            </div>
+            <div class="calibracion-barra">
+              <p class="lectura" aria-live="polite">Activa la cámara para ver dónde están tus manos.</p>
+              <button class="boton boton-principal" type="button" data-accion="guardar">Guardar y jugar</button>
+            </div>
           </div>
           <div class="calibracion-panel">
-            <h2>1 · Zona de juego</h2>
-            <p class="nota">Ajusta el rectángulo para llegar a los cuatro carriles sin estirarte. Fuera del rectángulo las manos no cuentan: bájalas por debajo para descansar.</p>
-            <div class="deslizadores">
+            <div class="paso-cabecera">
+              <h2>1 · Zona de juego</h2>
+              <button class="boton boton-pequeno" type="button" data-accion="restablecer">Restablecer zona</button>
+            </div>
+            <p class="nota">Llega a los cuatro carriles sin estirarte. Fuera del rectángulo las manos no cuentan: bájalas para descansar.</p>
+            <div class="deslizadores deslizadores-zona">
               ${DESLIZADORES.map(([clave, texto, min, max]) => `
                 <label>
                   <span>${texto} <output data-salida="${clave}"></output></span>
                   <input type="range" min="${min}" max="${max}" step="1" data-zona="${clave}" value="${Math.round(this.#zona[clave] * 100)}" />
                 </label>`).join('')}
             </div>
-            <button class="boton boton-pequeno" type="button" data-accion="restablecer">Restablecer zona</button>
-
             <h2>2 · ¿Quién es quién?</h2>
             <p class="nota">Comprueba que el juego distingue tu mano izquierda de la derecha.</p>
             <div class="acciones acciones-izquierda">
-              <button class="boton" type="button" data-accion="comprobar" disabled>Comprobar manos</button>
-              <button class="boton" type="button" data-accion="intercambiar">Intercambiar izquierda y derecha</button>
+              <button class="boton boton-pequeno" type="button" data-accion="comprobar" disabled>Comprobar manos</button>
+              <button class="boton boton-pequeno" type="button" data-accion="intercambiar">Intercambiar manos</button>
             </div>
             <p class="instruccion" role="status"></p>
 
             <h2>3 · Retraso de la cámara</h2>
-            <p class="nota">La cámara ve tus manos con un pequeño retraso; el juego lo compensa.
-              Mídelo con el metrónomo o ajústalo a mano si notas que el juego va por detrás.</p>
-            <div class="deslizadores">
+            <p class="nota">El juego lo compensa. Mídelo, o ajústalo a mano si notas que va por detrás.</p>
+            <div class="paso-retraso">
               <label>
                 <span>Retraso <output data-salida="latencia"></output></span>
                 <input type="range" min="0" max="300" step="5" data-latencia value="${Math.round(this.#latencia * 1000)}" />
               </label>
+              <button class="boton boton-pequeno" type="button" data-accion="medir" disabled>Medir con metrónomo</button>
             </div>
-            <button class="boton" type="button" data-accion="medir" disabled>Medir con metrónomo</button>
             <p class="instruccion instruccion-latencia" role="status"></p>
-
-            <h2>4 · Listo</h2>
-            <div class="acciones acciones-izquierda">
-              <button class="boton boton-principal" type="button" data-accion="guardar">Guardar y jugar</button>
-            </div>
           </div>
         </div>
       </section>`;
@@ -106,6 +108,11 @@ class VistaCalibracion extends Vista {
     const opciones = { signal: this.senal.signal };
     this.addEventListener('click', (e) => this.#alClic(e), opciones);
     this.addEventListener('input', (e) => this.#alMoverDeslizador(e), opciones);
+    // La imagen se ajusta a la altura disponible con la proporción real de la cámara.
+    this.querySelector('tb-camara')?.addEventListener('lista', (e) => {
+      const { ancho, alto } = /** @type {CustomEvent} */ (e).detail;
+      this.#el('.calibracion-visor').style.setProperty('--proporcion', String(ancho / alto));
+    }, opciones);
     this.app.camara.addEventListener('fotograma', (e) => this.#alFotograma(/** @type {CustomEvent} */ (e).detail), opciones);
     this.#actualizarSalidas();
     this.#aplicarALaCamara();
@@ -179,13 +186,13 @@ class VistaCalibracion extends Vista {
     this.app.camara.configurar({ intercambiarManos: this.#intercambiarManos, zona: this.#zona });
   }
 
-  /** Arreglo manual: si la I azul sigue a tu mano derecha, se pulsa y listo. */
+  /** Arreglo manual: si la I sigue a tu mano derecha, se pulsa y listo. */
   #intercambiar() {
     this.#comprobacion = null;
     this.#intercambiarManos = !this.#intercambiarManos;
     this.#aplicarALaCamara();
     this.app.camara.seguidor.reiniciar();
-    this.#el('.instruccion').textContent = 'Intercambiadas. Comprueba que ahora la I azul sigue a tu mano izquierda.';
+    this.#el('.instruccion').textContent = 'Intercambiadas. Comprueba que ahora la I sigue a tu mano izquierda.';
   }
 
   /**
@@ -265,7 +272,7 @@ class VistaCalibracion extends Vista {
       this.app.camara.seguidor.reiniciar();
     }
     this.#el('.instruccion').innerHTML = invertir
-      ? '✓ Estaban al revés: corregido. Comprueba que ahora la I azul sigue a tu mano izquierda.'
+      ? '✓ Estaban al revés: corregido. Comprueba que ahora la I sigue a tu mano izquierda.'
       : '✓ Correcto: el juego distingue tus manos.';
   }
 

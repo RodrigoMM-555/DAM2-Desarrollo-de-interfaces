@@ -44,6 +44,14 @@ describe('ajustes', () => {
     expect([datos.usarVoz, datos.leerResultados, datos.vistaAR]).toEqual([false, false, false]);
   });
 
+  it('la paleta se guarda; una que no existe → la de por defecto', () => {
+    const almacen = almacenFalso();
+    new Ajustes(almacen).guardar({ paleta: 'verde-morado' });
+    expect(new Ajustes(almacen).datos.paleta).toBe('verde-morado');
+    const otra = almacenFalso({ [CLAVE]: JSON.stringify({ paleta: 'fucsia' }) });
+    expect(new Ajustes(otra).datos.paleta).toBe(POR_DEFECTO.paleta);
+  });
+
   it('datos corruptos → valores por defecto', () => {
     expect(new Ajustes(almacenFalso({ [CLAVE]: '{roto' })).datos).toEqual(POR_DEFECTO);
   });

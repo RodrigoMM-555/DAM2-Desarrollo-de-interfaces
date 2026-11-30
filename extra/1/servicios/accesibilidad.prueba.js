@@ -5,6 +5,7 @@
  * 2. Estructura accesible de cada pantalla real de la aplicación.
  */
 import { describe, expect, it } from '../pruebas/ejecutor.js';
+import { PALETAS } from './paletas.js';
 import { MINIMO_COMPONENTE, MINIMO_TEXTO, contraste, variablesDeColor } from './contraste.js';
 
 describe('contraste WCAG (fórmula)', () => {
@@ -29,8 +30,8 @@ describe('contraste de los colores de estilo.css', () => {
     ['color-texto', 'color-superficie', MINIMO_TEXTO, 'texto en tarjetas y diálogos'],
     ['color-texto-suave', 'color-superficie', MINIMO_TEXTO, 'notas y ayudas'],
     ['color-texto-suave', 'color-superficie-2', MINIMO_TEXTO, 'notas sobre botones'],
-    ['color-izquierda', 'color-fondo', MINIMO_TEXTO, 'texto azul (mano izquierda)'],
-    ['color-derecha', 'color-fondo', MINIMO_TEXTO, 'texto naranja (mano derecha)'],
+    ['color-izquierda', 'color-fondo', MINIMO_TEXTO, 'texto de la mano izquierda'],
+    ['color-derecha', 'color-fondo', MINIMO_TEXTO, 'texto de la mano derecha'],
     ['color-fondo', 'color-izquierda', MINIMO_TEXTO, 'letra I sobre la mano / botón principal'],
     ['color-fondo', 'color-derecha', MINIMO_TEXTO, 'letra D sobre la mano / botón principal'],
     ['color-acento', 'color-superficie', MINIMO_TEXTO, 'enlaces y récords'],
@@ -44,6 +45,21 @@ describe('contraste de los colores de estilo.css', () => {
     expect(c[primero]).toBeDefined();
     expect(c[fondo]).toBeDefined();
     expect(contraste(c[primero], c[fondo])).toBeGreaterThanOrEqual(minimo);
+  });
+});
+
+describe('paletas y estilo.css', () => {
+  it('la paleta por defecto es la de estilo.css', () => {
+    expect([c['color-izquierda'], c['color-derecha']]).toEqual([PALETAS[0].izquierda, PALETAS[0].derecha]);
+  });
+
+  it('todas las paletas se leen sobre el fondo y las superficies reales', () => {
+    for (const p of PALETAS) {
+      for (const color of [p.izquierda, p.derecha]) {
+        expect(contraste(color, c['color-fondo'])).toBeGreaterThanOrEqual(MINIMO_TEXTO);
+        expect(contraste(color, c['color-superficie'])).toBeGreaterThanOrEqual(MINIMO_TEXTO);
+      }
+    }
   });
 });
 

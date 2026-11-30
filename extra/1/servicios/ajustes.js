@@ -5,6 +5,7 @@
  * Al leer se mezclan con los valores por defecto y se validan: si falta un
  * campo (versión antigua) o alguno es absurdo, se usa el valor por defecto.
  */
+import { PALETA_POR_DEFECTO, existePaleta } from './paletas.js';
 import { ZONA_POR_DEFECTO } from '../entrada/zona-juego.js';
 
 /**
@@ -20,6 +21,7 @@ import { ZONA_POR_DEFECTO } from '../entrada/zona-juego.js';
  * @property {boolean} reducirMovimiento Quitar animaciones aunque el sistema no lo pida.
  * @property {boolean} usarVoz Órdenes de voz (pausa, continuar…).
  * @property {boolean} leerResultados Leer el resultado en voz alta al terminar.
+ * @property {string} paleta Id de la paleta de colores (ver `paletas.js`).
  * @property {boolean} vistaAR Realidad aumentada: la pista se dibuja sobre la imagen de la cámara.
  */
 
@@ -42,6 +44,7 @@ export const POR_DEFECTO = Object.freeze({
   usarVoz: false,
   leerResultados: false,
   vistaAR: false,
+  paleta: PALETA_POR_DEFECTO,
 });
 
 export class Ajustes {
@@ -101,6 +104,7 @@ function validar(d) {
     usarVoz: d?.usarVoz === true,
     leerResultados: d?.leerResultados === true,
     vistaAR: d?.vistaAR === true,
+    paleta: existePaleta(d?.paleta) ? d.paleta : POR_DEFECTO.paleta,
   };
 }
 

@@ -4,7 +4,7 @@
  *
  * Es un componente "tonto": no lleva el tiempo ni juzga nada. Quien lo usa
  * le pasa las notas (`notas`) y en cada fotograma llama a
- * `dibujar(t, manos, puntos)`. Para los destellos de acierto/fallo, `marcar(juicio)`.
+ * `dibujar(t, manos, puntos)`. Para los efectos de acierto/fallo, `marcar(juicio)`.
  *
  * Posición de una nota (docs/DISEÑO.md §5.7):
  *     y = yLinea − (tNota − t) / antelacion × yLinea
@@ -23,9 +23,14 @@
  * `geometria` (`null` = pista centrada; o { x0, ancho, yLinea } en píxeles para
  * alinear los carriles con la zona de juego de la cámara).
  *
- * Métodos: `dibujar(t, manos, puntos)`, `marcar(juicio)`, `reiniciar()`.
+ * Métodos: `dibujar(t, manos, puntos)`, `marcar(juicio, extra)`, `reiniciar()`.
+ *
+ * Efectos: solo colores planos (sin brillos ni degradados). Con movimiento
+ * reducido quedan los textos y desaparecen fichas, rebotes y sacudida.
  * Evento: `marcada` → { juicio } cada vez que se muestra una calificación.
- * Variables CSS: --color-izquierda, --color-derecha, --color-texto, --color-fondo.
+ * Variables CSS: --color-izquierda, --color-derecha, --color-texto, --color-fondo,
+ * --color-carril, --color-carril-2, --color-acento, --color-acierto,
+ * --color-texto-suave, --color-error.
  */
 
 /** @typedef {import('../motor/partitura.js').Nota} Nota */
@@ -37,11 +42,37 @@
  * @typedef {{ i: { u: number, dentro: boolean } | null, d: { u: number, dentro: boolean } | null }} PuntosManos
  */
 
+/**
+ * Datos opcionales de `marcar()` para los efectos.
+ * @typedef {object} ExtraMarca
+ * @property {number} [puntos] Puntos ganados: se muestran como «+600».
+ * @property {number} [multiplicador] Cuanto mayor, más fichas saltan.
+ * @property {boolean} [subeNivel] Acaba de subir el multiplicador: salta toda la línea.
+ * @property {boolean} [sacudir] Se ha roto un combo importante: la pista tiembla.
+ */
+
+/**
+ * Ficha que salta al acertar (posición y velocidad en píxeles, tiempo en segundos).
+ * @typedef {{ x: number, y: number, vx: number, vy: number, giro: number, vGiro: number, lado: number, color: string, vida: number, total: number }} Particula
+ */
+
 const CARRILES = 4;
 /** Altura de la línea de juicio (proporción del alto). */
 const LINEA = 0.84;
-/** Duración de los destellos (ms). */
+/** Duración de los textos de calificación (ms). */
 const DURACION_EFECTO = 650;
+/** Duración del rebote del hueco al acertar (ms). */
+const DURACION_REBOTE = 200;
+/** Duración del aviso de la línea al subir de multiplicador (ms). */
+const DURACION_SUBIDA = 500;
+/** Sacudida al romper un combo: duración (ms) y amplitud (px). */
+const DURACION_SACUDIDA = 260;
+const AMPLITUD_SACUDIDA = 7;
+/** Fichas según la calificación (se suman las del multiplicador). */
+const FICHAS = { perfecto: 10, bien: 6, justo: 3, fallo: 0 };
+/** Tope de fichas a la vez, para que no baje el rendimiento. */
+const MAXIMO_PARTICULAS = 160;
+const GRAVEDAD = 1300;
 /**
  * Constante de tiempo (s) con la que la mano de la línea se desliza hasta su
  * carril nuevo. Pequeña: se ve fluido pero sin ir "por detrás" de la mano.
@@ -51,7 +82,6 @@ const DESLIZAMIENTO = 0.07;
 const SUAVIZADO_PUNTO = 0.03;
 
 const TEXTOS = /** @type {const} */ ({ perfecto: '¡Perfecto!', bien: 'Bien', justo: 'Justo', fallo: 'Fallo' });
-const COLORES_CALIFICACION = { perfecto: '#ffd166', bien: '#7fe0a8', justo: '#d9cfea', fallo: '#ff7a8a' };
 
 export class TbPista extends HTMLElement {
   /** @type {Nota[]} */
@@ -67,13 +97,23 @@ export class TbPista extends HTMLElement {
   #acertadas = new Set();
   /** Notas de mantener cuya cabeza se acertó y que aún no han terminado. @type {Set<number>} */
   #manteniendo = new Set();
-  /** @type {{ carril: number, calificacion: keyof TEXTOS, mano: 'i' | 'd', inicio: number }[]} */
+  /** @type {{ carril: number, calificacion: keyof TEXTOS, mano: 'i' | 'd', inicio: number, extra: ExtraMarca, lanzado: boolean }[]} */
   #efectos = [];
+  /** @type {Particula[]} */
+  #particulas = [];
+  /** Inicio (performance.now) de la última subida de nivel y de la última sacudida. */
+  #inicioSubida = -Infinity;
+  #inicioSacudida = -Infinity;
   #lienzo = document.createElement('canvas');
   #ctx = /** @type {CanvasRenderingContext2D} */ (this.#lienzo.getContext('2d'));
   #ancho = 0;
   #alto = 0;
-  #colores = { i: '#4da3ff', d: '#ff9442', texto: '#f7efe3', fondo: '#150f26' };
+  #colores = {
+    i: '#69a5d8', d: '#e59a5c', texto: '#f2eee6', fondo: '#17191e',
+    carril: '#20232a', carril2: '#272b33', acento: '#e6c36a',
+  };
+  /** Color del texto de cada calificación. */
+  #coloresCalificacion = { perfecto: '#e6c36a', bien: '#8fc7a3', justo: '#c0c5ce', fallo: '#ee8c8c' };
   #movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
   /** Lo que se está mostrando de cada mano en la línea: posición en carriles (fraccionaria) y opacidad. */
   #mostradas = {
@@ -121,6 +161,15 @@ export class TbPista extends HTMLElement {
       d: leer('--color-derecha', this.#colores.d),
       texto: leer('--color-texto', this.#colores.texto),
       fondo: leer('--color-fondo', this.#colores.fondo),
+      carril: leer('--color-carril', this.#colores.carril),
+      carril2: leer('--color-carril-2', this.#colores.carril2),
+      acento: leer('--color-acento', this.#colores.acento),
+    };
+    this.#coloresCalificacion = {
+      perfecto: this.#colores.acento,
+      bien: leer('--color-acierto', this.#coloresCalificacion.bien),
+      justo: leer('--color-texto-suave', this.#coloresCalificacion.justo),
+      fallo: leer('--color-error', this.#coloresCalificacion.fallo),
     };
     this.#observador.observe(this);
     this.#ajustarTamano();
@@ -135,13 +184,17 @@ export class TbPista extends HTMLElement {
     this.#acertadas.clear();
     this.#manteniendo.clear();
     this.#efectos = [];
+    this.#particulas = [];
+    this.#inicioSubida = -Infinity;
+    this.#inicioSacudida = -Infinity;
   }
 
   /**
    * Muestra el resultado de una nota.
    * @param {Juicio} juicio
+   * @param {ExtraMarca} [extra] Puntos y efectos del combo.
    */
-  marcar(juicio) {
+  marcar(juicio, extra = {}) {
     const { nota } = juicio;
     if (juicio.tipo === 'cola') {
       this.#manteniendo.delete(nota.id);
@@ -150,13 +203,63 @@ export class TbPista extends HTMLElement {
       // Una nota de mantener acertada sigue en pantalla: se ve su cola consumiéndose.
       (nota.duracion > 0 ? this.#manteniendo : this.#acertadas).add(nota.id);
     }
+    const ahora = performance.now();
+    if (extra.subeNivel) this.#inicioSubida = ahora;
+    if (extra.sacudir) this.#inicioSacudida = ahora;
     this.#efectos.push({
       carril: juicio.nota.carril,
       calificacion: juicio.calificacion,
       mano: juicio.nota.mano,
-      inicio: performance.now(),
+      inicio: ahora,
+      extra,
+      lanzado: false,
     });
     this.dispatchEvent(new CustomEvent('marcada', { detail: { juicio } }));
+  }
+
+  /**
+   * Lanza fichas hacia arriba desde un punto.
+   * @param {number} x @param {number} y @param {number} cantidad
+   * @param {string[]} colores @param {number} fuerza Velocidad máxima (px/s).
+   */
+  #lanzarFichas(x, y, cantidad, colores, fuerza) {
+    const libres = MAXIMO_PARTICULAS - this.#particulas.length;
+    for (let k = 0; k < Math.min(cantidad, libres); k++) {
+      const angulo = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const velocidad = fuerza * (0.45 + Math.random() * 0.55);
+      const total = 0.4 + Math.random() * 0.25;
+      this.#particulas.push({
+        x, y, total,
+        vx: Math.cos(angulo) * velocidad,
+        vy: Math.sin(angulo) * velocidad,
+        giro: Math.random() * Math.PI,
+        vGiro: (Math.random() - 0.5) * 16,
+        lado: 5 + Math.random() * 6,
+        color: colores[k % colores.length],
+        vida: total,
+      });
+    }
+  }
+
+  /** Mueve y dibuja las fichas; encogen hasta desaparecer. @param {number} dt */
+  #dibujarFichas(dt) {
+    const ctx = this.#ctx;
+    for (const p of this.#particulas) {
+      p.vida -= dt;
+      p.vy += GRAVEDAD * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.giro += p.vGiro * dt;
+      if (p.vida <= 0) continue;
+      const lado = p.lado * Math.min(1, (p.vida / p.total) * 2);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.giro);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-lado / 2, -lado / 2, lado, lado);
+      ctx.restore();
+    }
+    this.#particulas = this.#particulas.filter((p) => p.vida > 0);
   }
 
   /** Lienzo a la resolución real de la pantalla (nítido en pantallas HiDPI). */
@@ -201,6 +304,31 @@ export class TbPista extends HTMLElement {
     const centro = (/** @type {number} */ c) => x0 + anchoCarril * (c + 0.5);
     const tam = Math.min(anchoCarril * 0.62, 64);
 
+    // Lo nuevo desde el último dibujo: aquí ya se sabe dónde está cada carril.
+    for (const efecto of this.#efectos) {
+      if (efecto.lanzado) continue;
+      efecto.lanzado = true;
+      if (reducido || efecto.calificacion === 'fallo') continue;
+      const color = this.#colores[efecto.mano];
+      const extras = ((efecto.extra.multiplicador ?? 1) - 1) * 2;
+      const colores = efecto.calificacion === 'perfecto' ? [color, this.#colores.acento] : [color];
+      this.#lanzarFichas(centro(efecto.carril), yLinea, FICHAS[efecto.calificacion] + extras, colores, tam * 8);
+      if (efecto.extra.subeNivel) {
+        const todos = [this.#colores.i, this.#colores.d, this.#colores.acento];
+        for (let c = 0; c < CARRILES; c++) this.#lanzarFichas(centro(c), yLinea, 10, todos, tam * 11);
+      }
+    }
+    if (reducido) this.#particulas = [];
+
+    // Sacudida: solo horizontal, corta y amortiguada. En realidad aumentada no,
+    // porque los carriles tienen que seguir encima de la zona de la cámara.
+    const avanceSacudida = (ahora - this.#inicioSacudida) / DURACION_SACUDIDA;
+    const sacudida = !reducido && !this.transparente && avanceSacudida < 1
+      ? Math.sin(avanceSacudida * Math.PI * 5) * AMPLITUD_SACUDIDA * (1 - avanceSacudida)
+      : 0;
+    ctx.save();
+    ctx.translate(sacudida, 0);
+
     // Carriles: con relleno, o solo bordes si la pista va sobre la cámara.
     if (this.transparente) {
       ctx.strokeStyle = 'rgba(255,255,255,0.55)';
@@ -213,7 +341,7 @@ export class TbPista extends HTMLElement {
       }
     } else {
       for (let c = 0; c < CARRILES; c++) {
-        ctx.fillStyle = c % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.06)';
+        ctx.fillStyle = c % 2 ? this.#colores.carril : this.#colores.carril2;
         ctx.fillRect(x0 + c * anchoCarril, 0, anchoCarril, alto);
       }
     }
@@ -229,13 +357,21 @@ export class TbPista extends HTMLElement {
     }
 
     // Línea de juicio y huecos
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    ctx.fillRect(x0, yLinea - 1.5, anchoPista, 3);
+    // La línea se pone amarilla y gruesa un momento al subir de multiplicador.
+    const avanceSubida = (ahora - this.#inicioSubida) / DURACION_SUBIDA;
+    const subiendo = avanceSubida < 1;
+    const grosor = subiendo && !reducido ? 3 + 9 * (1 - avanceSubida) : 3;
+    ctx.fillStyle = subiendo ? this.#colores.acento : 'rgba(255,255,255,0.5)';
+    ctx.fillRect(x0, yLinea - grosor / 2, anchoPista, grosor);
     for (let c = 0; c < CARRILES; c++) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 2;
+      // El hueco crece y vuelve a su sitio cuando se acierta en él.
+      const acierto = this.#efectos.findLast((e) => e.carril === c && e.calificacion !== 'fallo');
+      const avance = acierto ? (ahora - acierto.inicio) / DURACION_REBOTE : 1;
+      const rebote = reducido || avance >= 1 ? 0 : 1 - avance;
       ctx.beginPath();
-      ctx.arc(centro(c), yLinea, tam * 0.72, 0, Math.PI * 2);
+      ctx.arc(centro(c), yLinea, tam * (0.72 + 0.22 * rebote), 0, Math.PI * 2);
+      ctx.strokeStyle = rebote && acierto ? this.#colores[acierto.mano] : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 2 + 5 * rebote;
       ctx.stroke();
     }
 
@@ -323,27 +459,42 @@ export class TbPista extends HTMLElement {
       ctx.stroke();
     }
 
-    // Destellos de calificación
+    this.#dibujarFichas(dt);
+
+    // Calificación y puntos ganados
     this.#efectos = this.#efectos.filter((e) => ahora - e.inicio < DURACION_EFECTO);
     for (const efecto of this.#efectos) {
       const avance = (ahora - efecto.inicio) / DURACION_EFECTO;
       const x = centro(efecto.carril);
-      if (efecto.calificacion !== 'fallo' && !reducido) {
-        ctx.globalAlpha = 1 - avance;
-        ctx.strokeStyle = this.#colores[efecto.mano];
-        ctx.lineWidth = 4 * (1 - avance) + 1;
-        ctx.beginPath();
-        ctx.arc(x, yLinea, tam * (0.7 + avance * 0.9), 0, Math.PI * 2);
-        ctx.stroke();
-      }
       ctx.globalAlpha = Math.min(1, 2 * (1 - avance));
-      ctx.fillStyle = COLORES_CALIFICACION[efecto.calificacion];
-      ctx.font = `800 ${Math.round(Math.max(14, anchoCarril * 0.17))}px system-ui, sans-serif`;
+      // El texto aparece un poco más grande y se ajusta enseguida.
+      const entrada = reducido ? 1 : Math.min(1, avance / 0.18);
+      const letra = Math.round(Math.max(14, anchoCarril * 0.17));
+      const y = yLinea - tam * 1.4 - (reducido ? 0 : avance * 24);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1.35 - 0.35 * entrada, 1.35 - 0.35 * entrada);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(TEXTOS[efecto.calificacion], x, yLinea - tam * 1.25 - (reducido ? 0 : avance * 24));
+      // Contorno oscuro: se lee aunque pase una nota por detrás.
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = this.#colores.fondo;
+      /** @param {string} texto @param {number} dy @param {string} color @param {number} px */
+      const escribir = (texto, dy, color, px) => {
+        ctx.font = `800 ${px}px system-ui, sans-serif`;
+        ctx.strokeText(texto, 0, dy);
+        ctx.fillStyle = color;
+        ctx.fillText(texto, 0, dy);
+      };
+      escribir(TEXTOS[efecto.calificacion], 0, this.#coloresCalificacion[efecto.calificacion], letra);
+      if (efecto.extra.puntos) {
+        escribir(`+${efecto.extra.puntos.toLocaleString('es-ES', { useGrouping: /** @type {any} */ ('always') })}`, letra * 1.15, this.#colores.texto, Math.round(letra * 0.9));
+      }
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
+    ctx.restore(); // fin de la sacudida
   }
 }
 
@@ -375,7 +526,7 @@ export function dibujarMano(ctx, x, y, tam, mano, color, colorLetra) {
   // Pulgar, inclinado hacia fuera
   ctx.save();
   ctx.translate(0.36 * s, 0.32 * s);
-  ctx.rotate(-0.75);
+  ctx.rotate(0.75); // hacia fuera: con el signo contrario queda tapado por la palma
   ctx.beginPath();
   ctx.roundRect(-0.1 * s, -0.48 * s, 0.2 * s, 0.52 * s, 0.1 * s);
   ctx.fill();

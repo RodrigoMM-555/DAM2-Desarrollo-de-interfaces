@@ -4,7 +4,7 @@ Web Components nativos de **Tumbao** (sin dependencias ni compilación):
 
 | Etiqueta | Qué es |
 |---|---|
-| `<tb-pista>` | Pista de ritmo de 4 carriles en Canvas: notas con forma de mano, línea de juicio, manos del jugador, destellos |
+| `<tb-pista>` | Pista de ritmo de 4 carriles en Canvas: notas con forma de mano, línea de juicio, manos del jugador, efectos |
 | `<tb-camara>` | Imagen de la cámara en espejo con la zona de juego, las manos y su esqueleto virtual (realidad aumentada) |
 | `<tb-cursor-mano>` | Cursor que sigue a la mano y pulsa el botón sobre el que se queda quieta (permanencia) |
 
@@ -45,14 +45,16 @@ notas y le pide que se dibuje en cada fotograma.
 | Método | Descripción |
 |---|---|
 | `dibujar(t, manos, puntos?)` | Pinta el instante `t`. `manos = { i, d }` (carril o `null`); `puntos` = posición real `{ u: 0–1, dentro }` de cada mano |
-| `marcar(juicio)` | Muestra la calificación de una nota (destello, texto; las notas de mantener muestran su cola) |
+| `marcar(juicio, extra?)` | Muestra la calificación de una nota (texto, fichas que saltan; las notas de mantener muestran su cola). `extra = { puntos, multiplicador, subeNivel, sacudir }`, todo opcional |
 | `reiniciar()` | Olvida notas acertadas y efectos |
 
 | Evento | `detail` | Cuándo |
 |---|---|---|
 | `marcada` | `{ juicio }` | Al mostrar una calificación |
 
-Variables CSS: `--color-izquierda`, `--color-derecha`, `--color-texto`, `--color-fondo`.
+Variables CSS: `--color-izquierda`, `--color-derecha`, `--color-texto`, `--color-fondo`,
+`--color-carril`, `--color-carril-2`, `--color-acento`, `--color-acierto`,
+`--color-texto-suave`, `--color-error`.
 Respeta `prefers-reduced-motion` y la clase `reducir-movimiento` en `<html>`.
 
 ## `<tb-camara>`

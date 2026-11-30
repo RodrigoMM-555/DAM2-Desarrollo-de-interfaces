@@ -64,6 +64,16 @@ describe('<tb-pista>', () => {
     expect(alfa(p, x0 + 30, 300 * 0.84)).toBeGreaterThan(0);
   });
 
+  it('el pulgar sobresale: a la derecha en la mano izquierda y a la izquierda en la derecha', async () => {
+    const { dibujarMano } = await import('./tb-pista.js');
+    for (const [mano, lado] of /** @type {const} */ ([['i', 1], ['d', -1]])) {
+      const ctx = /** @type {CanvasRenderingContext2D} */ (document.createElement('canvas').getContext('2d'));
+      dibujarMano(ctx, 100, 75, 90, mano, '#ffffff', '#000000'); // s = 60: la palma llega a ±27 px
+      const opaco = (/** @type {number} */ dx) => ctx.getImageData(100 + dx, 80, 1, 1).data[3] > 0;
+      expect([opaco(35 * lado), opaco(-35 * lado)]).toEqual([true, false]);
+    }
+  });
+
   it('con geometría, los carriles se colocan donde se indica', async () => {
     const p = /** @type {any} */ (montar('tb-pista'));
     await espera(30);

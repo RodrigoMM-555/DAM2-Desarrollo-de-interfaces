@@ -1,4 +1,5 @@
 {
   "html.customData": ["./glyphcraft-kit/html-custom-data.json"],
-  "js/ts.implicitProjectConfig.checkJs": true
+  "js/ts.implicitProjectConfig.checkJs": true,
+  "liveServer.settings.port": 5501
 }

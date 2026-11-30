@@ -10,15 +10,55 @@
 export const PUNTOS = Object.freeze({ perfecto: 300, bien: 200, justo: 100, fallo: 0 });
 
 /**
- * El combo multiplica los puntos: ×2 a partir de 10 aciertos seguidos,
- * ×3 a partir de 25 y ×4 a partir de 50.
- * @param {number} combo
+ * Niveles del combo: a partir de `desde` aciertos seguidos, los puntos se
+ * multiplican. Están pensados para las canciones del juego: en Fácil (48
+ * notas) una partida sin fallos llega a ×6; en Normal y Difícil, a ×8.
  */
+export const NIVELES_COMBO = Object.freeze([
+  { desde: 0, multiplicador: 1 },
+  { desde: 8, multiplicador: 2 },
+  { desde: 16, multiplicador: 3 },
+  { desde: 28, multiplicador: 4 },
+  { desde: 44, multiplicador: 6 },
+  { desde: 70, multiplicador: 8 },
+]);
+
+/** Cada cuántos aciertos seguidos hay premio de racha. */
+export const PASO_RACHA = 25;
+/** Puntos del primer premio; el segundo vale el doble, el tercero el triple… */
+export const PUNTOS_RACHA = 1000;
+
+/** @param {number} combo */
 export function multiplicador(combo) {
-  if (combo >= 50) return 4;
-  if (combo >= 25) return 3;
-  if (combo >= 10) return 2;
-  return 1;
+  return nivelCombo(combo).multiplicador;
+}
+
+/**
+ * Nivel del combo y cuánto falta para el siguiente (para la barra de la partida).
+ * @param {number} combo
+ * @returns {{ multiplicador: number, progreso: number, faltan: number, siguiente: number | null }}
+ *   `progreso` de 0 a 1 dentro del nivel; en el nivel máximo, 1 y `siguiente` = null.
+ */
+export function nivelCombo(combo) {
+  const k = NIVELES_COMBO.findLastIndex((n) => combo >= n.desde);
+  const actual = NIVELES_COMBO[k];
+  const proximo = NIVELES_COMBO[k + 1];
+  if (!proximo) return { multiplicador: actual.multiplicador, progreso: 1, faltan: 0, siguiente: null };
+  return {
+    multiplicador: actual.multiplicador,
+    progreso: (combo - actual.desde) / (proximo.desde - actual.desde),
+    faltan: proximo.desde - combo,
+    siguiente: proximo.multiplicador,
+  };
+}
+
+/**
+ * Premio de racha: 1.000 puntos a los 25 aciertos seguidos, 2.000 a los 50,
+ * 3.000 a los 75… No se multiplica por el combo.
+ * @param {number} combo Aciertos seguidos contando el último.
+ */
+export function premioRacha(combo) {
+  return combo > 0 && combo % PASO_RACHA === 0 ? (combo / PASO_RACHA) * PUNTOS_RACHA : 0;
 }
 
 /**
@@ -50,13 +90,13 @@ export class Puntuacion {
   #puntos = 0;
   #combo = 0;
   #comboMaximo = 0;
-  #base = 0; // puntos sin multiplicador, para la precisión
+  #base = 0; // puntos sin multiplicador ni premios, para la precisión
   #cuenta = { perfecto: 0, bien: 0, justo: 0, fallo: 0 };
 
   /**
    * Suma una nota juzgada.
    * @param {Calificacion} calificacion
-   * @returns {number} Puntos ganados con esta nota.
+   * @returns {number} Puntos ganados con esta nota (con multiplicador y premio de racha).
    */
   registrar(calificacion) {
     if (!(calificacion in PUNTOS)) throw new RangeError(`Calificación desconocida: ${calificacion}`);
@@ -68,7 +108,7 @@ export class Puntuacion {
     this.#combo++;
     this.#comboMaximo = Math.max(this.#comboMaximo, this.#combo);
     this.#base += PUNTOS[calificacion];
-    const ganados = PUNTOS[calificacion] * multiplicador(this.#combo);
+    const ganados = PUNTOS[calificacion] * multiplicador(this.#combo) + premioRacha(this.#combo);
     this.#puntos += ganados;
     return ganados;
   }

@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <!--
-  rocodrigo | Creador de plantillas · pruebas automáticas
-  Prueba las funciones sin DOM (contraste.js, comprobaciones.js
-  y generador.js) sin librerías.
+  rocodrigo | Creador de identidades · pruebas automáticas
+  Prueba, sin librerías, los archivos que no usan el DOM:
+  contraste, colores, definicion, plantilla, generador,
+  comprobaciones, paginas y manual.
 -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pruebas · Creador de plantillas · rocodrigo</title>
+  <title>Pruebas · Creador de identidades · rocodrigo</title>
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
 
   <header>
     <h1>Pruebas automáticas</h1>
-    <p>Comprueba las fórmulas de contraste, las comprobaciones de la plantilla y el CSS generado.</p>
+    <p>Comprueba los colores, las plantillas, la accesibilidad, las correcciones y el código generado.</p>
   </header>
 
   <main>
@@ -27,8 +28,13 @@
   </main>
 
   <script src="js/contraste.js"></script>
-  <script src="js/comprobaciones.js"></script>
+  <script src="js/colores.js"></script>
+  <script src="js/definicion.js"></script>
+  <script src="js/plantilla.js"></script>
   <script src="js/generador.js"></script>
+  <script src="js/comprobaciones.js"></script>
+  <script src="js/paginas.js"></script>
+  <script src="js/manual.js"></script>
   <script>
     "use strict";
 
@@ -109,81 +115,190 @@
     comprobar("8 de 8 = 100 %", porcentajeCumplido(8, 8), 100);
     comprobar("0 de 0 = 0 % (sin dividir entre cero)", porcentajeCumplido(0, 0), 0);
 
-    /* 7. Comprobaciones de una plantilla (comprobaciones.js) */
+    /* 7. Colores (colores.js) */
+    comprobar("Hex → HSL → hex devuelve el mismo color", hslAHex(hexAHsl("#31817B")), "#31817B");
+    comprobar("Mezclar negro y blanco a medias = #808080", mezclar("#000000", "#FFFFFF", 0.5), "#808080");
+    comprobar("Se generan 10 tonos", generarTonos("#31817B").length, 10);
+    comprobar("El tono 500 es el color original", generarTonos("#31817B")[5].hex, "#31817B");
+    comprobar("El complementario del rojo es el cian", generarPaleta("#FF0000", "complementaria").secundario, "#00FFFF");
+    comprobar("La triada del rojo es verde y azul",
+      generarPaleta("#FF0000", "triadica").secundario + generarPaleta("#FF0000", "triadica").acento, "#00FF00#0000FF");
 
-    // Plantilla de prueba con los valores de partida rocodrigo
-    function plantillaPrueba() {
-      return {
-        "color-fondo": "#EDF4F2", "color-superficie": "#FFFFFF", "color-texto": "#172033",
-        "color-secundario": "#5B6678", "color-enlace": "#20544F",
-        "boton-fondo": "#31817B", "boton-texto": "#FFFFFF", "boton-hover": "#20544F", "boton-active": "#702B3D",
-        "boton-deshabilitado-fondo": "#E3E8E8", "boton-deshabilitado-texto": "#5B6678",
-        "campo-fondo": "#FFFFFF", "campo-borde": "#31817B", "campo-borde-hover": "#20544F",
-        "color-error": "#B34B43", "color-exito": "#28744D",
-        "foco-color": "#20544F", "foco-grosor": 3, "foco-separacion": 3,
-        "fuente": "Ubuntu, sans-serif", "tamano-base": 16, "tamano-pequeno": 14, "tamano-h1": 36, "tamano-h2": 24,
-        "interlineado": 1.5, "peso-titulos": "700",
-        "radio": 10, "borde-grosor": 2, "boton-relleno-v": 10, "boton-relleno-h": 18,
-        "enlace-subrayado": true
-      };
+    let siempreLegible = true;
+    for (let gris = 0; gris <= 255; gris++) {
+      const fondo = rgbAHex({ r: gris, g: gris, b: gris });
+      siempreLegible = siempreLegible && cumpleTextoNormal(ratioContraste(textoLegible(fondo), fondo));
+    }
+    comprobar("textoLegible cumple 4,5:1 sobre los 256 grises", siempreLegible, true);
+    comprobar("ajustarContraste no cambia un color que ya cumple", ajustarContraste("#20544F", ["#FFFFFF"], 4.5), "#20544F");
+    comprobar("ajustarContraste consigue 4,5:1 con el amarillo sobre blanco",
+      cumpleTextoNormal(ratioContraste(ajustarContraste("#F8CF69", ["#FFFFFF"], 4.5), "#FFFFFF")), true);
+
+    /* 8. Definición y herencia (definicion.js y plantilla.js) */
+    const todas = GRUPOS.flatMap((grupo) => grupo.variables);
+    comprobar("No hay nombres de variable repetidos", Object.keys(VARIABLES).length, todas.length);
+    comprobar("Cada variable hereda de otra que existe y es del mismo tipo",
+      todas.every((v) => v.hereda === undefined || (VARIABLES[v.hereda] !== undefined && VARIABLES[v.hereda].tipo === v.tipo)), true);
+
+    const rocodrigo = crearPlantilla(PLANTILLAS_PARTIDA.rocodrigo.valores);
+    for (const [id, { valores }] of Object.entries(PLANTILLAS_PARTIDA)) {
+      const plantilla = crearPlantilla(valores);
+      comprobar("«" + id + "»: todos los valores finales son válidos en los dos modos",
+        ["claro", "oscuro"].every((modo) => {
+          const r = resolverPlantilla(plantilla, modo);
+          return todas.every((v) => esValorValido(v, r[v.nombre]));
+        }), true);
+      comprobar("«" + id + "»: cumple todas las comprobaciones", comprobarPlantilla(plantilla).every((r) => r.cumple), true);
+      comprobar("«" + id + "»: no tiene avisos", avisosPlantilla(plantilla).length, 0);
     }
 
-    /** Busca una comprobación por su nombre. */
-    function buscar(resultados, nombre) {
-      return resultados.find((resultado) => resultado.nombre === nombre);
+    const morada = cambiarVariable(rocodrigo, "marca-primario", "#6A1B9A", "claro");
+    comprobar("El botón principal hereda el color de marca", resolverPlantilla(morada, "claro")["boton-primario-fondo"], "#6A1B9A");
+    comprobar("…y también cambian los enlaces, el fondo y el hover",
+      ["color-enlace", "color-fondo", "color-accion-hover"].every((n) =>
+        resolverPlantilla(morada, "claro")[n] !== resolverPlantilla(rocodrigo, "claro")[n]), true);
+    for (const color of ["#F8CF69", "#FF6600", "#808080", "#00FF88", "#E91E63", "#6A1B9A"]) {
+      comprobar("Con " + color + " como color principal, los valores automáticos cumplen todo",
+        comprobarPlantilla(cambiarVariable(rocodrigo, "marca-primario", color, "claro")).every((r) => r.cumple), true);
+    }
+    const conBotonPropio = cambiarVariable(morada, "boton-primario-fondo", "#111111", "claro");
+    comprobar("Si se cambia el botón, deja de heredar", resolverPlantilla(conBotonPropio, "claro")["boton-primario-fondo"], "#111111");
+    const textoOscuro = cambiarVariable(rocodrigo, "color-texto", "#EEEEEE", "oscuro");
+    comprobar("Cambiar un color en oscuro no cambia el claro", resolverPlantilla(textoOscuro, "claro")["color-texto"], "#172033");
+    comprobar("…y sí cambia el oscuro", resolverPlantilla(textoOscuro, "oscuro")["color-texto"], "#EEEEEE");
+    comprobar("Un número editado en modo oscuro es común a los dos modos",
+      resolverPlantilla(cambiarVariable(rocodrigo, "radio-m", 4, "oscuro"), "claro")["radio-m"], 4);
+    comprobar("cambiarVariable no modifica la plantilla original", Object.hasOwn(rocodrigo.valores, "marca-primario"), false);
+
+    /* 9. Importar y migrar */
+    const antigua = {
+      "color-fondo": "#FAFAFA", "boton-fondo": "#123456", "boton-active": "#654321",
+      "radio": 7, "fuente": "Arial, Helvetica, sans-serif", "tamano-base": 18
+    };
+    const migrada = normalizarPlantilla(antigua).plantilla;
+    comprobar("Versión 1: boton-fondo pasa a ser el color de marca", migrada.valores["marca-primario"], "#123456");
+    comprobar("Versión 1: boton-active pasa a ser el fondo al pulsar", migrada.valores["boton-primario-activo-fondo"], "#654321");
+    comprobar("Versión 1: el radio se aplica a los tres tamaños",
+      [migrada.valores["radio-s"], migrada.valores["radio-m"], migrada.valores["radio-l"]].join(), "7,7,7");
+    comprobar("Versión 1: lo que falta usa el valor por defecto", resolverPlantilla(migrada, "claro")["color-texto"], "#172033");
+
+    const peligrosa = normalizarPlantilla({
+      version: 2,
+      valores: { "color-texto": "red;} body{display:none", "inventada": 1, "radio-m": "10", "marca-nombre": "Ok", "logo-claro": "https://ejemplo.com/a.png" },
+      oscuro: { "radio-m": 5, "color-texto": "#FFFFFF" }
+    });
+    comprobar("Importar ignora los 5 valores no válidos", peligrosa.ignorados.length, 5);
+    comprobar("…y conserva los válidos", peligrosa.plantilla.valores["marca-nombre"] + peligrosa.plantilla.oscuro["color-texto"], "Ok#FFFFFF");
+    comprobar("Un JSON que no es una plantilla se rechaza",
+      [null, [], "texto", {}, { version: 99, valores: {} }].every((datos) => normalizarPlantilla(datos) === null), true);
+    const copiaJson = normalizarPlantilla(JSON.parse(JSON.stringify(textoOscuro))).plantilla;
+    comprobar("Exportar e importar devuelve la misma plantilla", JSON.stringify(copiaJson), JSON.stringify(textoOscuro));
+
+    /* 10. Estilos rápidos y comparación */
+    for (const [id, { valores }] of Object.entries(ESTILOS_RAPIDOS)) {
+      comprobar("Estilo «" + id + "»: valores válidos y sin colores",
+        VARIABLES_ESTILO.every((n) => VARIABLES[n].tipo !== "color" && esValorValido(VARIABLES[n], valores[n])), true);
+      comprobar("Estilo «" + id + "»: sigue cumpliendo todo",
+        comprobarPlantilla(aplicarEstiloRapido(rocodrigo, id)).every((r) => r.cumple), true);
+    }
+    comprobar("Una plantilla comparada consigo misma no tiene diferencias", compararPlantillas(rocodrigo, rocodrigo).length, 0);
+    comprobar("Un radio distinto es una diferencia en él y en lo que lo hereda",
+      compararPlantillas(rocodrigo, cambiarVariable(rocodrigo, "radio-s", 1, "claro")).length, 2);
+
+    /* 11. Comprobaciones y correcciones (comprobaciones.js) */
+
+    /** Busca una comprobación por su nombre y modo. */
+    function buscar(plantilla, nombre, modo = "claro") {
+      return comprobarPlantilla(plantilla).find((resultado) => resultado.nombre === nombre && resultado.modo === modo);
     }
 
-    const rocodrigo = plantillaPrueba();
-    comprobar("La plantilla rocodrigo tiene 17 comprobaciones", comprobarPlantilla(rocodrigo).length, 17);
-    comprobar("La plantilla rocodrigo cumple todas", comprobarPlantilla(rocodrigo).every((r) => r.cumple), true);
-    comprobar("La plantilla rocodrigo no tiene avisos", avisosPlantilla(rocodrigo).length, 0);
-    comprobar("Altura de botones: 16 × 1,5 + 2 × 10 + 2 × 2 = 48 px", alturaObjetivo(rocodrigo), 48);
+    /** Cambia varios valores del modo claro. */
+    function conValores(valores) {
+      return crearPlantilla({ ...rocodrigo.valores, ...valores });
+    }
 
-    const sinSubrayar = plantillaPrueba();
-    sinSubrayar["enlace-subrayado"] = false;
-    comprobar("Sin subrayar se añade la comprobación 1.4.1 (18 en total)", comprobarPlantilla(sinSubrayar).length, 18);
-    comprobar("Enlace #20544F frente a texto #172033 (1,89:1) NO cumple 1.4.1",
-      buscar(comprobarPlantilla(sinSubrayar), "Enlaces sin subrayar frente al texto").cumple, false);
+    comprobar("Botón pequeño: 14 × 1,5 + 2 × 5 + 2 × 2 = 35 px", alturaBoton(resolverPlantilla(rocodrigo, "claro")), 35);
+    const sinOscuro = conValores({ "modo-oscuro": "no" });
+    comprobar("Sin modo oscuro solo se comprueba el claro", comprobarPlantilla(sinOscuro).every((r) => r.modo === "claro"), true);
 
-    const hoverMalo = plantillaPrueba();
-    hoverMalo["boton-hover"] = "#79E5DC";
-    comprobar("Botón en hover blanco sobre #79E5DC NO cumple",
-      buscar(comprobarPlantilla(hoverMalo), "Botón en hover").cumple, false);
-    comprobar("…y el botón en estado normal sigue cumpliendo",
-      buscar(comprobarPlantilla(hoverMalo), "Botón").cumple, true);
+    const sinSubrayar = conValores({ "enlace-subrayado": false });
+    comprobar("Enlace rocodrigo sin subrayar frente al texto NO cumple 1.4.1",
+      buscar(sinSubrayar, "Enlaces sin subrayar frente al texto").cumple, false);
 
-    const bordeClaro = plantillaPrueba();
-    bordeClaro["campo-borde"] = "#D5E2E2";
-    comprobar("Borde de campo #D5E2E2 sobre blanco (1,33:1) NO cumple 1.4.11",
-      buscar(comprobarPlantilla(bordeClaro), "Borde de los campos").cumple, false);
+    const fallos = {
+      "Botón principal en hover": { "boton-primario-hover-fondo": "#79E5DC", "boton-primario-hover-texto": "#FFFFFF" },
+      "Borde de los campos sobre la superficie": { "campo-borde": "#D5E2E2" },
+      "Altura del botón más pequeño": { "boton-pequeno-relleno-v": 0, "boton-borde-grosor": 0 },
+      "Tamaño de las casillas": { "control-tamano": 16 },
+      "Enlaces sin subrayar frente al texto": { "enlace-subrayado": false }
+    };
+    for (const [nombre, valores] of Object.entries(fallos)) {
+      const plantilla = conValores(valores);
+      const fallo = buscar(plantilla, nombre);
+      comprobar("Se detecta el fallo: " + nombre, fallo.cumple, false);
+      const antes = idsFallos(plantilla);
+      const despues = idsFallos(buscarCorreccion(plantilla, fallo).plantilla);
+      comprobar("…«Corregir» lo arregla sin crear fallos nuevos",
+        !despues.includes(fallo.id) && despues.every((id) => antes.includes(id)), true);
+    }
 
-    const botonPequeno = plantillaPrueba();
-    botonPequeno["tamano-base"] = 12;
-    botonPequeno["interlineado"] = 1;
-    botonPequeno["boton-relleno-v"] = 2;
-    botonPequeno["borde-grosor"] = 1;
-    comprobar("Botón de 12 + 4 + 2 = 18 px NO cumple 2.5.8 (mínimo 24 px)",
-      buscar(comprobarPlantilla(botonPequeno), "Altura de botones y campos").cumple, false);
-    comprobar("Texto de 12 px, interlineado 1 → 2 avisos", avisosPlantilla(botonPequeno).length, 2);
+    const textoMalo = cambiarVariable(rocodrigo, "color-texto", "#444444", "oscuro");
+    const textoCorregido = buscarCorreccion(textoMalo, comprobarPlantilla(textoMalo).find((r) => !r.cumple && r.modo === "oscuro"));
+    comprobar("Corregir el modo oscuro no cambia el claro",
+      JSON.stringify(textoCorregido.plantilla.valores), JSON.stringify(textoMalo.valores));
+    const muyMala = conValores({ "color-texto": "#999999", "color-fondo": "#AAAAAA", "enlace-subrayado": false, "control-tamano": 16 });
+    comprobar("«Corregir todo» deja sin fallos una plantilla con muchos", idsFallos(corregirTodo(muyMala).plantilla).length, 0);
 
-    const textoGrande = plantillaPrueba();
-    textoGrande["tamano-base"] = 24;
-    textoGrande["color-texto"] = "#767676";   // 4,54:1 sobre blanco, 4,0:1 sobre el fondo
-    comprobar("Texto #767676 sobre el fondo cumple a 24 px (exige 3:1)",
-      buscar(comprobarPlantilla(textoGrande), "Texto sobre el fondo").cumple, true);
+    comprobar("Texto de 12 px con interlineado 1 → 2 avisos",
+      avisosPlantilla(conValores({ "tamano-base": 12, "interlineado": 1 })).length, 2);
+    comprobar("Corte de tablet mayor que el de escritorio → 1 aviso",
+      avisosPlantilla(conValores({ "corte-tablet": 900, "corte-escritorio": 800 })).length, 1);
+    comprobar("Uso con 4,5:1", usoContraste(4.5), "Todo el texto");
+    comprobar("Uso con 3:1", usoContraste(3), "Texto grande y bordes");
+    comprobar("Uso con 2,99:1", usoContraste(2.99), "No usar");
 
-    /* 8. CSS generado (generador.js) */
-    const cssExportado = generarCss(rocodrigo, "");
-    const cssVista = generarCss(rocodrigo, "#vista");
-    comprobar("16 px se exporta como 1rem", valorCss("tamano-base", 16), "1rem");
-    comprobar("El interlineado se exporta sin unidad", valorCss("interlineado", 1.5), "1.5");
-    comprobar("Subrayado sí → underline", valorCss("enlace-subrayado", true), "underline");
-    comprobar("Subrayado no → none", valorCss("enlace-subrayado", false), "none");
-    comprobar("El CSS exportado declara las variables en :root", cssExportado.startsWith(":root {"), true);
-    comprobar("El CSS exportado incluye --color-fondo: #EDF4F2;", cssExportado.includes("--color-fondo: #EDF4F2;"), true);
-    comprobar("El CSS exportado da estilo al hover del botón", cssExportado.includes("button:hover {"), true);
-    comprobar("El CSS de la vista previa solo afecta a #vista", cssVista.includes("#vista button:hover {"), true);
-    comprobar("El CSS de la vista previa no usa :root", cssVista.includes(":root"), false);
+    /* 12. CSS generado (generador.js) */
+    const css = generarCss(rocodrigo);
+    const variablesCss = generarVariablesCss(rocodrigo);
+    comprobar("16 px se exporta como 1rem", valorCss(VARIABLES["tamano-base"], 16), "1rem");
+    comprobar("El interlineado se exporta sin unidad", valorCss(VARIABLES["interlineado"], 1.5), "1.5");
+    comprobar("Subrayado no → none", valorCss(VARIABLES["enlace-subrayado"], false), "none");
+    comprobar("36 px al 75 % = clamp() entre 1.6875rem y 2.25rem",
+      /^clamp\(1\.6875rem, .+vw, 2\.25rem\)$/.test(tamanoFluido(36, 75, 1024)), true);
+    comprobar("Al 100 % no usa clamp()", tamanoFluido(36, 100, 1024), "2.25rem");
+    comprobar("Lo que hereda se exporta como var()", css.includes("--boton-primario-fondo: var(--color-accion);"), true);
+    comprobar("Se exportan los tonos de la marca", css.includes("--primario-500: #31817B;"), true);
+    comprobar("Todas las var() usadas están definidas",
+      [...css.matchAll(/var\(--([a-z0-9-]+)/g)].filter(([, nombre]) => !css.includes("--" + nombre + ":")).map(([, n]) => n).join(), "");
+    comprobar("El CSS no contiene «undefined» ni «NaN»", /undefined|NaN/.test(css), false);
+    comprobar("Las llaves del CSS están equilibradas", css.split("{").length, css.split("}").length);
+    comprobar("Incluye prefers-reduced-motion", css.includes("prefers-reduced-motion"), true);
+    comprobar("«Según el dispositivo» usa prefers-color-scheme", variablesCss.includes("prefers-color-scheme"), true);
+    const cssManual = generarVariablesCss(conValores({ "modo-oscuro": "manual" }));
+    comprobar("«Solo con data-tema» no usa prefers-color-scheme",
+      cssManual.includes('[data-tema="oscuro"]') && !cssManual.includes("prefers-color-scheme"), true);
+    comprobar("Sin modo oscuro no hay variables oscuras", generarVariablesCss(sinOscuro).includes("oscuro\"]"), false);
+    const botonClaroPropio = generarVariablesCss(conValores({ "boton-primario-fondo": "#111111" }));
+    comprobar("Un color cambiado solo en claro vuelve a heredar en oscuro",
+      botonClaroPropio.split('[data-tema="oscuro"]')[1].includes("--boton-primario-fondo: var(--color-accion);"), true);
+
+    /* 13. Páginas y manual (paginas.js y manual.js) */
+    const conHtml = conValores({ "marca-nombre": "<img src=x onerror=alert(1)>", "marca-eslogan": "\"A\" & 'B'" });
+    comprobar("escaparHtml cambia los caracteres especiales", escaparHtml("<a \"b\" & 'c'>"), "&lt;a &quot;b&quot; &amp; &#39;c&#39;&gt;");
+    for (const id of Object.keys(PAGINAS)) {
+      const html = generarPagina(conHtml, id, css, "claro");
+      const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, valor]) => valor);
+      comprobar("Página «" + id + "»: textos escapados, un solo h1 y sin ids repetidos",
+        !html.includes("<img src=x") && html.split("<h1").length === 2 && new Set(ids).size === ids.length &&
+        !html.includes("undefined"), true);
+    }
+    comprobar("El HTML exportado no fija el modo", generarPagina(rocodrigo, "portada", css, "").includes('<html lang="es">'), true);
+    const manual = generarManual(conHtml);
+    comprobar("El manual escapa los textos y no contiene «undefined»",
+      !manual.includes("<img src=x") && !manual.includes("undefined"), true);
+    const conLogos = resolverPlantilla(conValores({ "logo-claro": "data:image/png;base64,AAAA", "logo-oscuro": "data:image/png;base64,BBBB" }), "claro");
+    comprobar("Sobre un fondo oscuro se usa el logotipo para fondos oscuros", logoParaFondo(conLogos, "#000000"), conLogos["logo-oscuro"]);
+    comprobar("Sobre un fondo claro se usa el logotipo para fondos claros", logoParaFondo(conLogos, "#FFFFFF"), conLogos["logo-claro"]);
 
     /* Resumen */
     const total = aprobadas + fallidas;

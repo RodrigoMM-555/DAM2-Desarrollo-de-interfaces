@@ -39,8 +39,8 @@ export class TbCursorMano extends HTMLElement {
         position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px;
         border-radius: 50%;
         background:
-          radial-gradient(circle, var(--color-derecha, #ff9442) 0 9px, transparent 10px),
-          conic-gradient(var(--color-acento, #ffd166) calc(var(--progreso, 0) * 1turn), rgb(255 255 255 / 0.25) 0);
+          radial-gradient(circle, var(--color-derecha, #e59a5c) 0 9px, transparent 10px),
+          conic-gradient(var(--color-acento, #e6c36a) calc(var(--progreso, 0) * 1turn), rgb(255 255 255 / 0.25) 0);
         -webkit-mask: radial-gradient(circle, #000 0 10px, transparent 11px 15px, #000 16px);
                 mask: radial-gradient(circle, #000 0 10px, transparent 11px 15px, #000 16px);
         box-shadow: 0 0 0 2px rgb(0 0 0 / 0.4);

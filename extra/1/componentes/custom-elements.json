@@ -113,6 +113,14 @@
                   "type": {
                     "text": "Juicio"
                   }
+                },
+                {
+                  "name": "extra",
+                  "optional": true,
+                  "type": {
+                    "text": "ExtraMarca"
+                  },
+                  "description": "Puntos y efectos: { puntos, multiplicador, subeNivel, sacudir }."
                 }
               ]
             },
@@ -133,6 +141,30 @@
             }
           ],
           "cssProperties": [
+            {
+              "name": "--color-carril",
+              "description": "Relleno de los carriles 2 y 4."
+            },
+            {
+              "name": "--color-carril-2",
+              "description": "Relleno de los carriles 1 y 3."
+            },
+            {
+              "name": "--color-acento",
+              "description": "«¡Perfecto!», fichas y línea al subir de nivel."
+            },
+            {
+              "name": "--color-acierto",
+              "description": "Texto de «Bien»."
+            },
+            {
+              "name": "--color-texto-suave",
+              "description": "Texto de «Justo»."
+            },
+            {
+              "name": "--color-error",
+              "description": "Texto de «Fallo»."
+            },
             {
               "name": "--color-izquierda",
               "description": "Color de la mano izquierda."

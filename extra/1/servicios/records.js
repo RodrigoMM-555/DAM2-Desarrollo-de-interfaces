@@ -18,7 +18,11 @@
  * @property {string} fecha ISO
  */
 
-export const CLAVE = 'tumbao.records.v1';
+/**
+ * v2: los combos dan más puntos que en v1, así que no se pueden comparar (una
+ * partida peor superaría un récord antiguo). Los de v1 no se borran ni se leen.
+ */
+export const CLAVE = 'tumbao.records.v2';
 
 export class Records {
   #almacen;

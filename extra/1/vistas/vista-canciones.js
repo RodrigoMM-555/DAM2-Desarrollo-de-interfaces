@@ -1,6 +1,10 @@
 // @ts-check
 import { Vista, escapar, numero, porcentaje, NOMBRES_DIFICULTAD } from './vista.js';
+import { mosaico } from './baldosas.js';
 import { duracionEnPulsos } from '../audio/secuenciador.js';
+
+/** Cuadrados rellenos (de 3) en cada dificultad. */
+const NIVELES = /** @type {Record<string, number>} */ ({ facil: 1, normal: 2, dificil: 3 });
 
 /** Lista de canciones con sus dificultades y récords. */
 class VistaCanciones extends Vista {
@@ -62,13 +66,16 @@ class VistaCanciones extends Vista {
     const dificultades = Object.entries(c.dificultades)
       .map(([dif, notas]) => {
         const record = this.app.records.obtener(c.id, dif);
+        const nivel = NIVELES[dif]
+          ? `<span class="nivel" aria-hidden="true">${[1, 2, 3].map((k) => `<i${k <= NIVELES[dif] ? ' class="lleno"' : ''}></i>`).join('')}</span>`
+          : '';
         const textoRecord = record
-          ? `<span class="record">Récord: <strong>${record.nota}</strong> · ${numero(record.puntos)} · ${porcentaje(record.precision)}</span>`
+          ? `<span class="record"><span class="medalla nota-${escapar(record.nota)}">${escapar(record.nota)}</span> Récord: ${numero(record.puntos)} · ${porcentaje(record.precision)}</span>`
           : '<span class="record">Sin jugar</span>';
         return `
           <li>
             <a class="dificultad" href="#/partida/${encodeURIComponent(c.id)}/${encodeURIComponent(dif)}">
-              <span class="nombre-dificultad">${escapar(NOMBRES_DIFICULTAD[dif] ?? dif)}</span>
+              <span class="nombre-dificultad">${escapar(NOMBRES_DIFICULTAD[dif] ?? dif)}${nivel}</span>
               <span class="notas">${notas.length} notas</span>
               ${textoRecord}
             </a>
@@ -77,9 +84,12 @@ class VistaCanciones extends Vista {
       .join('');
     return `
       <li class="tarjeta-cancion">
+        <div class="portada">${mosaico({ columnas: 12, filas: 4, semilla: c.id })}</div>
+        <div class="contenido-cancion">
         <h2>${escapar(c.titulo)}</h2>
         <p class="datos-cancion">${escapar(c.autor ?? '')} · ${c.bpm} BPM${duracion ? ` · ${duracion}` : ''}</p>
         <ul class="dificultades" aria-label="Dificultades de ${escapar(c.titulo)}">${dificultades}</ul>
+        </div>
       </li>`;
   }
 }

@@ -38,7 +38,7 @@ export class TbCamara extends HTMLElement {
   #video = document.createElement('video');
   #lienzo = document.createElement('canvas');
   #ctx = /** @type {CanvasRenderingContext2D} */ (this.#lienzo.getContext('2d'));
-  #colores = { i: '#4da3ff', d: '#ff9442' };
+  #colores = { i: '#69a5d8', d: '#e59a5c' };
 
   constructor() {
     super();
@@ -46,7 +46,7 @@ export class TbCamara extends HTMLElement {
     const estilo = document.createElement('style');
     estilo.textContent = `
       :host { display: block; position: relative; aspect-ratio: 4 / 3; overflow: hidden;
-              border-radius: 12px; background: #0b0816; }
+              border-radius: 12px; background: #111317; }
       video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
       video { object-fit: fill; transform: scaleX(-1); opacity: 0.75; }
     `;
@@ -125,7 +125,7 @@ export class TbCamara extends HTMLElement {
     const x1 = zona.derecha * ancho;
     const y0 = zona.arriba * alto;
     const y1 = zona.abajo * alto;
-    ctx.fillStyle = 'rgba(11, 8, 22, 0.55)';
+    ctx.fillStyle = 'rgba(17, 19, 23, 0.55)';
     ctx.fillRect(0, 0, ancho, y0);
     ctx.fillRect(0, y1, ancho, alto - y1);
     ctx.fillRect(0, y0, x0, y1 - y0);
@@ -174,7 +174,7 @@ export class TbCamara extends HTMLElement {
       const puntos = detalle?.esqueletos?.[mano];
       if (!puntos) continue;
       ctx.lineCap = 'round';
-      for (const [grosor, color] of /** @type {const} */ ([[7, '#150f26'], [4, this.#colores[mano]]])) {
+      for (const [grosor, color] of /** @type {const} */ ([[7, '#17191e'], [4, this.#colores[mano]]])) {
         ctx.lineWidth = grosor;
         ctx.strokeStyle = color;
         ctx.beginPath();
@@ -184,7 +184,7 @@ export class TbCamara extends HTMLElement {
         }
         ctx.stroke();
       }
-      ctx.fillStyle = '#f7efe3';
+      ctx.fillStyle = '#f2eee6';
       for (const p of puntos) {
         ctx.beginPath();
         ctx.arc(p.x * ancho, p.y * alto, 2.5, 0, Math.PI * 2);
@@ -206,13 +206,13 @@ export class TbCamara extends HTMLElement {
       const x = p.x * ancho;
       const y = p.y * alto;
       ctx.fillStyle = this.#colores[mano];
-      ctx.strokeStyle = '#150f26';
+      ctx.strokeStyle = '#17191e';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(x, y, radio, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#150f26';
+      ctx.fillStyle = '#17191e';
       ctx.font = `900 ${Math.round(radio * 1.1)}px system-ui, sans-serif`;
       ctx.textBaseline = 'middle';
       ctx.fillText(mano === 'i' ? 'I' : 'D', x, y + 1);

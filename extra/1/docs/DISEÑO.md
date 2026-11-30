@@ -189,7 +189,9 @@ Cada nota tiene un instante *t* en el que llega a la línea de juicio.
 - **Mantener:** puntos proporcionales al tiempo que la mano estuvo dentro
   mientras pasaba la nota.
 - **Doble:** cuenta como dos notas; cada mano se juzga por separado.
-- **Combo:** multiplica la puntuación (×2 a 10 aciertos, ×3 a 25, ×4 a 50).
+- **Combo:** multiplica la puntuación (×2 a 8 aciertos, ×3 a 16, ×4 a 28,
+  ×6 a 44, ×8 a 70). Cada 25 aciertos seguidos, premio de racha sin
+  multiplicar (1.000, 2.000, 3.000…). No afectan a la precisión.
 - **Precisión** = puntos obtenidos / puntos máximos. Nota: S ≥ 95 %,
   A ≥ 90 %, B ≥ 80 %, C ≥ 70 %, D el resto.
 - **No hay penalización** por tener una mano en un carril sin nota: no
@@ -418,7 +420,7 @@ falla después, siempre hay algo que entregar.
 | Postura | **Sentado** delante del portátil: zona de juego a la altura del pecho |
 | Regla de calificación | La de §5.4 (con la excepción de quedarse en el mismo carril) |
 | Plazo | Pocos días: se prioriza un juego completo con cámara; el editor y las notas de gesto son opcionales |
-| Estética | **Propia del juego** (noche cálida, azul = izquierda, naranja = derecha) |
+| Estética | **Propia del juego** (fondo oscuro, baldosas geométricas planas y dos colores principales: uno por mano, con cinco paletas) |
 | Música | Las dos opciones: generada por el secuenciador y pistas CC0 (campo `audio`) |
 | Bongos | **Fuera**: no hay bongos dibujados; al acertar suena una nota de marimba distinta por carril |
 | Nombre | **Tumbao** |

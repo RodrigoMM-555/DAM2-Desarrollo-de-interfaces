@@ -1,7 +1,7 @@
 # Tumbao
 
 Juego de ritmo con interfaces naturales: por cuatro carriles bajan manos
-(azul = izquierda, naranja = derecha) y hay que **colocar esa mano en ese
+(I = izquierda, D = derecha, cada una de un color) y hay que **colocar esa mano en ese
 carril** antes de que la nota llegue a la línea, a tiempo con la música.
 
 Proyecto extra de *Desarrollo de Interfaces* (2.º DAM).
@@ -26,6 +26,13 @@ Proyecto extra de *Desarrollo de Interfaces* (2.º DAM).
 | 6 | Tercera canción, pantalla de Ajustes | ✅ |
 | 7 | Editor de partituras (las notas de gesto se quedan fuera) | ✅ |
 | 8 | Accesibilidad, plan de pruebas, documentación final | ✅ |
+
+## Colores
+
+En **Ajustes → Colores** hay cinco paletas. Cada una indica con qué tipos de
+daltonismo se distinguen sus dos colores, según una simulación orientativa
+(`servicios/daltonismo.js`). Para añadir otra, ponla en `servicios/paletas.js`.
+La decoración son baldosas SVG de colores planos (`vistas/baldosas.js`).
 
 ## Puesta en marcha
 
@@ -68,7 +75,15 @@ con MediaPipe (incluido en `lib/`, 22 MB) y no se envía a ningún sitio.
 | Justo | Llega en el último instante (±0,1 s) | 100 |
 | Fallo | No está, o está la otra mano | 0 y se rompe el combo |
 
-El combo multiplica: ×2 desde 10 aciertos seguidos, ×3 desde 25, ×4 desde 50.
+El combo multiplica los puntos:
+
+| Aciertos seguidos | 8 | 16 | 28 | 44 | 70 |
+|---|---|---|---|---|---|
+| Multiplicador | ×2 | ×3 | ×4 | ×6 | ×8 |
+
+Además, cada 25 aciertos seguidos hay un **premio de racha** (1.000 puntos, luego
+2.000, 3.000…), que no se multiplica. Ni el multiplicador ni los premios cambian
+la precisión ni la nota final.
 
 **Notas de mantener** (con cola): además del juicio al llegar, al terminar se
 juzga qué parte del tiempo se ha mantenido la mano (≥ 85 % perfecto, ≥ 60 %
@@ -98,7 +113,7 @@ se puede pedir que lea el resultado en voz alta.
 
 ## Pruebas
 
-Abre `pruebas.html` con Live Server (184 pruebas, incluidas las de los
+Abre `pruebas.html` con Live Server (205 pruebas, incluidas las de los
 componentes y las de accesibilidad): ejecuta cada `*.prueba.js` en su propio
 `<iframe>` con un ejecutor propio de API tipo Vitest (`pruebas/ejecutor.js`,
 reutilizado de GlyphCraft). Al crear un archivo de pruebas nuevo, añádelo a
