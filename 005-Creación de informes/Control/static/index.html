@@ -18,6 +18,7 @@
   <header class="cabecera">
     <h1 data-t="app.titulo"></h1>
     <nav id="navegacion">
+      <a id="nav-monitor" href="#/monitor" data-t="nav.monitor"></a>
       <a id="nav-informe" href="#/informe" data-t="nav.informe"></a>
       <a id="nav-almacenamiento" href="#/almacenamiento" data-t="nav.almacenamiento"></a>
     </nav>
@@ -28,8 +29,61 @@
 
   <main id="principal" tabindex="-1">
 
+    <!-- ========== Monitor: en vivo e histórico ========== -->
+    <div id="vista-monitor" class="contenido" hidden>
+      <form id="monitor" class="lateral" novalidate>
+        <h2 data-t="monitor.titulo"></h2>
+        <fieldset>
+          <legend data-t="monitor.modo"></legend>
+          <div class="casillas">
+            <label class="casilla"><input type="radio" name="modo" value="vivo" checked><span data-t="monitor.vivo"></span></label>
+            <label class="casilla"><input type="radio" name="modo" value="historico"><span data-t="monitor.historico"></span></label>
+          </div>
+        </fieldset>
+        <div id="controles-vivo" class="grupo">
+          <p class="ayuda" data-t="monitor.vivo.ayuda"></p>
+          <button id="pausar" type="button" aria-pressed="false" data-t="monitor.pausar"></button>
+        </div>
+        <fieldset id="controles-historico" hidden>
+          <legend data-t="filtros.intervalo"></legend>
+          <div class="rapidos" role="group" aria-describedby="ayuda-rapidos-monitor">
+            <button type="button" data-horas="1" data-t="filtros.1h"></button>
+            <button type="button" data-horas="6" data-t="filtros.6h"></button>
+            <button type="button" data-horas="24" data-t="filtros.24h"></button>
+            <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+          </div>
+          <p id="ayuda-rapidos-monitor" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
+          <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
+          <button class="principal" data-t="monitor.ver"></button>
+        </fieldset>
+      </form>
+
+      <section class="panel" aria-labelledby="titulo-monitor">
+        <h2 id="titulo-monitor"></h2>
+        <p id="aviso-monitor" role="status"></p>
+        <dl id="cifras-monitor" class="cifras"></dl>
+        <div id="graficos-monitor" class="graficos"></div>
+        <div id="bloque-nucleos">
+          <h3 data-t="monitor.nucleos"></h3>
+          <ol id="nucleos" class="nucleos"></ol>
+        </div>
+        <div class="barra">
+          <h3 data-t="monitor.procesos"></h3>
+          <label class="en-linea"><span data-t="monitor.filtrar"></span><input id="filtrar-procesos" type="search" autocomplete="off"></label>
+        </div>
+        <p id="cuantos-procesos" class="ayuda"></p>
+        <div class="desplazable">
+          <table aria-describedby="cuantos-procesos">
+            <thead><tr id="cabecera-procesos"></tr></thead>
+            <tbody id="filas-procesos"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
     <!-- ========== Informe ========== -->
-    <div id="vista-informe" class="contenido">
+    <div id="vista-informe" class="contenido" hidden>
       <form id="filtros" class="lateral" novalidate>
         <h2 data-t="filtros.titulo"></h2>
 

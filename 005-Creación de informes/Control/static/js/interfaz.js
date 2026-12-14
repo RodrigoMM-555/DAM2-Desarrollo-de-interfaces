@@ -1,6 +1,6 @@
 // Utilidades que comparten las pantallas.
 
-import { crearFormato } from "./formato.js";
+import { aCampoFecha, crearFormato } from "./formato.js";
 import { t } from "./textos.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -40,6 +40,17 @@ export function comparables(id) {
   const posicion = comun.escaneos.findIndex((e) => String(e.id) === String(id));
   if (posicion < 0) return [];
   return comun.escaneos.slice(posicion + 1).filter((e) => e.raiz === comun.escaneos[posicion].raiz);
+}
+
+/** Rellena «desde» y «hasta» contando hacia atrás desde la última muestra. */
+export function ponerIntervalo(formulario, horas) {
+  const { disponibles: { muestras, primera, ultima }, zona } = comun.estado;
+  const ahora = Math.floor(Date.now() / 1000);
+  // El fin no se incluye, así que se redondea al minuto siguiente a la última muestra.
+  const hasta = Math.floor((muestras ? ultima : ahora) / 60) * 60 + 60;
+  const desde = horas === "todo" ? (muestras ? primera : hasta - 3600) : hasta - horas * 3600;
+  formulario.desde.value = aCampoFecha(desde, zona);
+  formulario.hasta.value = aCampoFecha(hasta, zona);
 }
 
 /** Los colores salen de css/marca.css para no repetirlos aquí. */

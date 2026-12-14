@@ -26,6 +26,9 @@ const ordenar = (ruta, datos = {}) =>
 export const leerEstado = () => pedir("api/estado");
 export const ordenarRecolector = (accion) => ordenar(`api/recolector/${accion}`);
 
+export const leerVivo = (filtros) => pedir(`api/vivo?${new URLSearchParams(filtros)}`);
+export const leerHistorico = (filtros) => pedir(`api/historico?${new URLSearchParams(filtros)}`);
+
 export const leerPlantillas = () => pedir("api/plantillas");
 export const pedirInforme = (filtros) => pedir(`api/informes?${new URLSearchParams(filtros)}`);
 

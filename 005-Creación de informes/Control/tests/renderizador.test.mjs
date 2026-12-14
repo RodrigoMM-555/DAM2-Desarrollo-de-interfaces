@@ -90,7 +90,7 @@ test("nombres, diferencias y cambios", () => {
 
 test("no falta ningún texto en el fichero de idioma", async () => {
   const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
-  const ficheros = ["app", "formato", "graficos", "interfaz", "vistaInforme", "vistaAlmacenamiento", "renderers/pdf"];
+  const ficheros = ["app", "formato", "graficos", "interfaz", "vistaMonitor", "vistaInforme", "vistaAlmacenamiento", "renderers/pdf"];
   const codigo = ficheros.map((f) => leer(`static/js/${f}.js`)).join();
   const claves = [
     ...[...codigo.matchAll(/\bt\("([\w.]+)"/g)].map((m) => m[1]),

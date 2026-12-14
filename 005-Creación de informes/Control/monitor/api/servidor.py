@@ -1,21 +1,25 @@
 """Servidor local: sirve la interfaz y la API JSON."""
 
 import os
+import time
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from monitor import config
+from monitor.api.en_directo import EnDirecto
+from monitor.collector.lectura import FuenteReal
 from monitor.collector.recolector import Recolector
 from monitor.db import consultas, consultas_disco
 from monitor.db.conexion import abrir, crear_esquema
-from monitor.reports import modelo, secciones_carpetas
+from monitor.reports import modelo, panel, secciones_carpetas
 from monitor.reports.catalogo import PLANTILLAS, SECCIONES
-from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, validar
+from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, validar, validar_intervalo
 from monitor.storage_scan.escaner import ErrorEscaneo, Escaner
 
 
-def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=None):
+def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=None,
+              crear_fuente=FuenteReal):
     """Crea la aplicación. Los tests le pasan su propia base de datos."""
     app = Flask(__name__, static_folder=str(config.RAIZ / "static"), static_url_path="")
     # Solo se responde si la dirección es la local. Evita que una web externa
@@ -24,6 +28,8 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
     crear_esquema(ruta_bd)
     recolector = recolector or Recolector(ruta_bd)
     escaner = escaner or Escaner(ruta_bd)
+    # La tabla en vivo usa su propia fuente: así funciona aunque no se esté grabando.
+    en_directo = EnDirecto(crear_fuente)
 
     @app.get("/")
     def inicio():
@@ -35,7 +41,7 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
             disponibles = consultas.leer_disponibles(conexion)
         return jsonify(
             origen=origen,
-            recolector="demo" if origen == "demo" else recolector.estado(),
+            recolector=recolector.estado(),
             disponibles=disponibles,
             zona=config.NOMBRE_ZONA,
         )
@@ -46,8 +52,6 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
         # una cabecera propia: exigirla garantiza que la orden sale de la interfaz.
         if request.headers.get("X-Monitor") != "1":
             return jsonify(error="no_permitido"), 403
-        if origen == "demo":
-            return jsonify(error="recolector_en_demo"), 409
         if accion == "iniciar":
             if not recolector.iniciar():
                 return jsonify(error="otro_recolector"), 409
@@ -56,6 +60,23 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
         else:
             return jsonify(error="no_encontrado"), 404
         return jsonify(recolector=recolector.estado())
+
+    # ---------- Monitor: en vivo e histórico ----------
+
+    @app.get("/api/vivo")
+    def vivo():
+        with abrir(ruta_bd) as conexion:
+            datos = panel.en_vivo(conexion, int(time.time()), request.args.get("proceso"))
+        return jsonify(**datos, **en_directo.leer())
+
+    @app.get("/api/historico")
+    def historico():
+        desde, hasta, tramo = validar_intervalo(
+            request.args.get("desde"), request.args.get("hasta"), request.args.get("tramo"))
+        with abrir(ruta_bd) as conexion:
+            datos = panel.construir(conexion, desde, hasta, tramo, request.args.get("proceso"))
+            procesos = panel.procesos_del_intervalo(conexion, desde, hasta)
+        return jsonify(**datos, procesos=procesos)
 
     # ---------- Almacenamiento ----------
 

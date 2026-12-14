@@ -62,7 +62,7 @@ class PruebasApi(ConBaseTemporal):
 class PruebasRecolector(ConBaseTemporal):
     def test_graba_muestras_reales(self):
         parar = threading.Event()
-        hilo = threading.Thread(target=grabar, args=(self.ruta, parar, 1.05))
+        hilo = threading.Thread(target=grabar, args=(self.ruta, parar), kwargs={"intervalo": 1.05})
         hilo.start()
         time.sleep(2.6)
         parar.set()

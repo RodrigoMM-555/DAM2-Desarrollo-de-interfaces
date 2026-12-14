@@ -1,9 +1,11 @@
 // Pantalla «Informe»: filtros, vista previa, impresión y exportación.
 
 import { leerPlantillas, pedirInforme } from "./api.js";
-import { aCampoFecha, nombreFichero } from "./formato.js";
+import { nombreFichero } from "./formato.js";
 import { dibujarImagenes } from "./graficos.js";
-import { $, comparables, comun, crear, leerColores, opcionesEscaneo, rellenarSelect } from "./interfaz.js";
+import {
+  $, comparables, comun, crear, leerColores, opcionesEscaneo, ponerIntervalo, rellenarSelect,
+} from "./interfaz.js";
 import { crearPdf } from "./renderers/pdf.js";
 import { t } from "./textos.js";
 
@@ -78,17 +80,6 @@ function mostrarFiltrosNecesarios() {
 }
 
 // ---------- Filtros ----------
-
-/** Rellena las fechas contando hacia atrás desde la última muestra. */
-function ponerIntervalo(horas) {
-  const { muestras, primera, ultima } = comun.estado.disponibles;
-  const ahora = Math.floor(Date.now() / 1000);
-  // El fin no se incluye, así que se redondea al minuto siguiente a la última muestra.
-  const hasta = Math.floor((muestras ? ultima : ahora) / 60) * 60 + 60;
-  const desde = horas === "todo" ? (muestras ? primera : hasta - 3600) : hasta - horas * 3600;
-  formulario.desde.value = aCampoFecha(desde, comun.estado.zona);
-  formulario.hasta.value = aCampoFecha(hasta, comun.estado.zona);
-}
 
 /** Vuelve a llenar los desplegables cuando hay escaneos nuevos. */
 export function actualizarEscaneos() {
@@ -210,7 +201,7 @@ export async function prepararInforme(actualizarEstado) {
   crearCasillas();
   aplicarPlantilla(catalogo.plantillas[0].clave);
   actualizarEscaneos();
-  ponerIntervalo(6);
+  ponerIntervalo(formulario, 6);
 
   formulario.addEventListener("submit", (evento) => {
     evento.preventDefault();
@@ -223,11 +214,11 @@ export async function prepararInforme(actualizarEstado) {
   for (const boton of formulario.querySelectorAll("[data-horas]")) {
     boton.addEventListener("click", async () => {
       await actualizarEstado().catch(() => {}); // por si hay muestras nuevas
-      ponerIntervalo(boton.dataset.horas);
+      ponerIntervalo(formulario, boton.dataset.horas);
     });
   }
   $("usar-disponibles").addEventListener("click", () => {
-    ponerIntervalo("todo");
+    ponerIntervalo(formulario, "todo");
     formulario.tramo.value = "auto";
     formulario.requestSubmit();
   });

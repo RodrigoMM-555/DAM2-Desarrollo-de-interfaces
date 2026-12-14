@@ -5,12 +5,13 @@ import { crearFormato } from "./formato.js";
 import { $, comun } from "./interfaz.js";
 import { cargarTextos, t, traducirPagina } from "./textos.js";
 import { prepararAlmacenamiento } from "./vistaAlmacenamiento.js";
+import { mostrarMonitor, prepararMonitor } from "./vistaMonitor.js";
 import {
   actualizarEscaneos, aplicarPlantilla, mostrarDisponibles, mostrarError, prepararInforme,
 } from "./vistaInforme.js";
 
 const SEGUNDOS_ENTRE_ESTADOS = 5;
-const PANTALLAS = ["informe", "almacenamiento"];
+const PANTALLAS = ["monitor", "informe", "almacenamiento"];
 
 // ---------- Navegación: la pantalla va en la dirección (#/almacenamiento) ----------
 
@@ -22,6 +23,7 @@ function mostrarPantalla() {
     $(`vista-${nombre}`).hidden = nombre !== actual;
     $(`nav-${nombre}`).ariaCurrent = nombre === actual ? "page" : null;
   }
+  mostrarMonitor(actual === "monitor"); // solo pide datos mientras se ve
   document.title = `${t(`nav.${actual}`)} · ${t("app.titulo")}`;
 }
 
@@ -40,7 +42,7 @@ async function actualizarEstado() {
 
   // El proceso independiente se para en su terminal, no desde aquí.
   const boton = $("boton-recolector");
-  boton.hidden = recolector === "demo" || recolector === "independiente";
+  boton.hidden = recolector === "independiente";
   boton.dataset.accion = grabando ? "detener" : "iniciar";
   boton.textContent = t(`recolector.${boton.dataset.accion}`);
   mostrarDisponibles();
@@ -83,16 +85,19 @@ function crearInformeDeEscaneo(escaneo, comparar) {
 async function arrancar() {
   await cargarTextos("es");
   traducirPagina();
-  mostrarPantalla();
-  window.addEventListener("hashchange", mostrarPantalla);
   try {
     await actualizarEstado();
     comun.formato = crearFormato("es-ES", comun.estado.zona);
+    prepararMonitor(actualizarEstado);
     await prepararInforme(actualizarEstado);
     await prepararAlmacenamiento({ alCambiar: actualizarEscaneos, crearInforme: crearInformeDeEscaneo });
   } catch (error) {
+    location.hash = "#/informe";
+    mostrarPantalla();
     return mostrarError(error);
   }
+  mostrarPantalla();
+  window.addEventListener("hashchange", mostrarPantalla);
   $("boton-recolector").addEventListener("click", cambiarRecolector);
   setTimeout(vigilarEstado, SEGUNDOS_ENTRE_ESTADOS * 1000);
 }

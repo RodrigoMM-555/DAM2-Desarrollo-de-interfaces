@@ -13,6 +13,7 @@ body {
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.25rem; }
 h2 { font-size: 1.125rem; color: var(--petroleo-900); }
+h3 { margin: 0; font-size: 1rem; }
 h2, .migas { overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 
@@ -129,6 +130,19 @@ input, select {
 
 /* Informe */
 .panel { display: flex; flex-direction: column; gap: 1rem; min-height: 36rem; }
+/* Monitor */
+button[aria-pressed="true"] { background: var(--petroleo-900); color: var(--blanco); }
+.nucleos { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .4rem .75rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.nucleos li { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.nucleos meter { display: block; width: 100%; height: .75rem; }
+.nucleos ::-webkit-meter-optimum-value { background: var(--petroleo-700); }
+.nucleos ::-moz-meter-bar { background: var(--petroleo-700); }
+button.ordenar { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+button.ordenar:hover { background: none; }
+thead :focus-visible { outline-color: var(--amarillo); }
+[aria-sort="descending"] button::after { content: " ▼"; }
+[aria-sort="ascending"] button::after { content: " ▲"; }
+
 /* Explorador de carpetas */
 .explorador { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .migas { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
@@ -137,6 +151,7 @@ input, select {
 figure { margin: 0; min-width: 0; }
 figcaption { font-weight: 700; margin-bottom: .5rem; }
 .lienzo { position: relative; height: 20rem; }
+.lienzo.bajo { height: 14rem; }
 .desplazable { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; font-weight: 700; padding-bottom: .5rem; }
@@ -147,8 +162,9 @@ tbody th { font-weight: 400; }
 .crece { color: var(--vino-700); font-weight: 700; }
 
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.barra h2 { margin-right: auto; }
-.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; margin: 0; }
+.barra h2, .barra h3 { margin-right: auto; }
+.en-linea { display: flex; white-space: nowrap; align-items: center; gap: .5rem; }
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .75rem; margin: 0; }
 .cifras div { padding: .5rem .75rem; border-left: 4px solid var(--petroleo-700); background: var(--menta-100); }
 .cifras dt { font-size: .875rem; }
 .cifras dd { margin: 0; font-size: 1.25rem; font-weight: 700; }
