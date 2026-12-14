@@ -1,8 +1,8 @@
 # Monitor del equipo con informes
 
-Aplicación web **local** que registra el uso del ordenador (CPU, RAM, swap, disco y red), mide en qué carpetas se gasta el espacio y genera, a partir de esos datos, informes que se pueden ver, imprimir y exportar a PDF. Es el control de la UD5, «Creación de informes», de Desarrollo de interfaces (2.º DAM).
+Aplicación web **local** que registra el uso del ordenador (CPU, RAM, GPU, temperaturas, disco, red y procesos), mide en qué carpetas se gasta el espacio y genera, a partir de esos datos, informes que se pueden ver, imprimir y exportar a PDF. Es el control de la UD5, «Creación de informes», de Desarrollo de interfaces (2.º DAM).
 
-**Estado: Fase 2 terminada.** Hay tres plantillas de informe y un selector de secciones. Lo pendiente está al final.
+**Estado: Fase 3 terminada.** Hay vista en vivo, histórico, marcas, objetivos y cinco plantillas de informe. Lo pendiente está al final.
 
 ## Instalar y arrancar
 
@@ -17,12 +17,14 @@ python -m monitor --demo     # con datos simulados
 python -m monitor            # con los datos reales del equipo
 ```
 
-Después se abre <http://127.0.0.1:8765>. No hace falta internet: las librerías están en `static/vendor/`. Con `--demo`, los datos simulados se crean de nuevo en cada arranque.
+Después se abre <http://127.0.0.1:8765>. No hace falta internet: las librerías están en `static/vendor/`. Con `--demo`, los datos simulados se crean de nuevo en cada arranque: 24 horas con una descarga grande y un «incidente», y después siguen en directo.
+
+La GPU necesita una tarjeta NVIDIA y la biblioteca `nvidia-ml-py`, que es opcional. Si falta la tarjeta, la biblioteca o un sensor, lo demás funciona igual.
 
 | Orden | Para qué sirve |
 |---|---|
 | `python -m monitor.collector` | Graba siempre, sin abrir la interfaz |
-| `python -m unittest` | Tests del modelo, la API, el recolector y el escaneo |
+| `python -m unittest` | Tests del modelo, la API, el recolector, los objetivos y el escaneo |
 | `node --test tests/renderizador.test.mjs` | Tests del formato y del PDF (solo si tienes Node) |
 
 ## Cómo funciona
@@ -32,7 +34,8 @@ psutil → recolector → SQLite → consulta con filtro → modelo del informe 
          (Python)              (SQL)                  (Python)                    (JavaScript)
 ```
 
-1. El **recolector** toma una muestra cada 2 segundos y la guarda.
+1. El **recolector** toma una muestra cada 2 segundos y la guarda. Los procesos los mira cada 5 segundos.
+   Después compara cada medida con los objetivos y, si supera un límite, anota un evento.
 2. El **escáner** mide las carpetas cuando el usuario lo pide y guarda el resultado.
 3. El usuario elige una plantilla o marca las secciones, y después los filtros que esas secciones necesitan.
 4. La **API** valida los filtros y la base de datos devuelve solo lo pedido.
@@ -47,9 +50,17 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 
 | Plantilla | Secciones |
 |---|---|
-| Resumen de sesión | Equipo, resumen y detalle de todas las métricas |
-| Métricas por separado | Equipo, CPU, RAM, red y disco, cada una con su gráfico y su tabla |
+| Resumen de sesión | Equipo, resumen, procesos y detalle de todas las métricas |
+| Incidente | Equipo, resumen, eventos, procesos y un subinforme de cada proceso implicado |
+| Seguimiento de un proceso | Equipo y evolución de un proceso, con su parte del uso total |
+| Métricas por separado | Equipo, CPU, RAM, red, disco, GPU y temperaturas, cada una con su gráfico y su tabla |
 | Almacenamiento y evolución | Equipo, reparto por carpetas y cambios entre dos escaneos |
+
+### Vista en vivo, marcas y objetivos
+
+- **Monitor** enseña los últimos 5 minutos o un intervalo del histórico. Los gráficos salen de la base; la tabla de procesos y los núcleos se leen al momento, así que funcionan aunque no se esté grabando. Al pulsar un proceso se ve su parte del uso total.
+- Una **marca** es un rato con nombre: «Empiezo a compilar» la abre y «Terminar» la cierra. Sirve de filtro en el histórico y en los informes. Solo puede haber una abierta.
+- Un **objetivo** es un límite («RAM > 85 %») o un proceso que se quiere seguir. Cada vez que se supera el límite se guarda un evento con su inicio, su fin y su máximo.
 
 ### Escaneo de carpetas
 
@@ -63,17 +74,27 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | Ruta | Contenido |
 |---|---|
 | `monitor/config.py` | Todos los ajustes: puerto, frecuencia, retención, zona horaria |
-| `monitor/collector/` | Lectura con psutil, bucle de grabación y bloqueo |
+| `monitor/collector/recolector.py` | Bucle de grabación |
+| `monitor/collector/lectura.py`, `procesos.py`, `sensores.py` | Lectura del equipo, de los procesos, y de la GPU y las temperaturas |
+| `monitor/collector/vigilante.py` | Compara las medidas con los objetivos y anota los eventos |
+| `monitor/collector/bloqueo.py` | Impide que graben dos a la vez |
 | `monitor/storage_scan/` | Medición de carpetas y control del escaneo |
 | `monitor/db/` | Esquema, conexión y todas las consultas SQL |
 | `monitor/reports/catalogo.py` | Qué secciones y plantillas hay |
 | `monitor/reports/filtros.py` | Validación de los parámetros del usuario |
 | `monitor/reports/calculos.py` | Acumuladores y grupos |
 | `monitor/reports/modelo.py` | Reúne las secciones en el modelo del informe |
-| `monitor/reports/secciones_tiempo.py` | Resumen, CPU, RAM, red, disco y detalle |
+| `monitor/reports/secciones_tiempo.py` | Resumen, CPU, RAM, red, disco, sensores y detalle |
+| `monitor/reports/secciones_procesos.py` | Procesos, seguimiento y subinformes |
+| `monitor/reports/secciones_objetivos.py` | Eventos, objetivos y marcas |
 | `monitor/reports/secciones_carpetas.py` | Almacenamiento y evolución |
-| `monitor/api/servidor.py` | Rutas de Flask |
+| `monitor/reports/piezas.py` | Piezas comunes: sumas, tablas y gráficos |
+| `monitor/reports/panel.py` | Datos de la pantalla Monitor, con los mismos cálculos que el informe |
+| `monitor/api/servidor.py`, `rutas_objetivos.py` | Rutas de Flask |
+| `monitor/api/en_directo.py` | Lectura al momento de procesos y núcleos |
 | `static/js/app.js` | Arranque, navegación y estado del recolector |
+| `static/js/vistaMonitor.js` | Pantalla en vivo e histórico |
+| `static/js/vistaMarcas.js` | Pantalla de marcas y objetivos |
 | `static/js/vistaInforme.js` | Pantalla de informes: filtros, vista previa, imprimir y exportar |
 | `static/js/vistaAlmacenamiento.js` | Pantalla de escaneos y explorador de carpetas |
 | `static/js/interfaz.js` | Utilidades comunes de las pantallas |
@@ -81,7 +102,7 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | `static/js/renderers/pdf.js` | Modelo → PDF |
 | `static/i18n/es.json` | Todos los textos |
 | `static/css/marca.css` | Colores y fuente; también los usan los gráficos y el PDF |
-| `demo/generar_datos.py` | Datos simulados |
+| `demo/simulador.py`, `generar_datos.py` | Datos simulados y creación de la base de demostración |
 
 ## Equivalencias con JasperReports
 
@@ -90,18 +111,19 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | `title` | Título, alcance (intervalo o escaneo) y datos del equipo | `bandaTitle` y `portada` en `pdf.js` |
 | `pageHeader` | Nombre del informe, equipo y alcance en cada página | `bandaPageHeader` |
 | `columnHeader` | Encabezado de columnas, repetido al cambiar de página | `cabeceraColumnas` |
-| `groupHeader` | Fila con la hora, el día, la carpeta o «Han crecido» | `rotuloGrupo` |
+| `groupHeader` | Fila con la hora, el día, la carpeta, el objetivo o «Han crecido» | `rotuloGrupo` |
 | `detail` | Líneas numeradas | `tablaPorGrupos` |
 | `groupFooter` | Subtotal del grupo | `filaAgregada` |
 | `pageFooter` | Fecha de generación y «Página X de Y» | `bandaPageFooter` |
 | `summary` | Total general de cada tabla. La sección «Resumen» va al principio | `tablaPorGrupos`, `_resumen` en `secciones_tiempo.py` |
 | `noData` | Mensaje en pantalla; no se genera el PDF. Si solo falta una sección, el informe lo dice en su sitio | `modelo.py`, `mostrarSinDatos` en `vistaInforme.js` |
+| `subreport` | Sección dentro de otra sección: recibe un parámetro (el proceso) y tiene sus propios datos, tabla y gráficos | `subinformes` en `secciones_procesos.py`, `pintarSeccion` en `pdf.js` |
 | `printWhenExpression` | Casillas: una sección sin marcar no entra en el modelo | `catalogo.py`, `modelo.py` |
 | `REPORT_COUNT` | Número de línea, que no se reinicia en cada grupo | `tabla_por_tramos` en `secciones_tiempo.py` |
 | Variables Sum, Count, Average, Highest, Lowest | Clase `Acumulador`; en las carpetas, `sumar` | `calculos.py`, `secciones_carpetas.py` |
 | `resetType="Group"` / `"Report"` | Un acumulador nuevo por grupo / uno para todo el informe | `calculos.py` |
 | Datos ordenados por la clave del grupo | `ORDER BY inicio`; `groupby` abre un grupo cada vez que cambia la clave | `consultas.py`, `calculos.py` |
-| Parámetros `$P{}` | `:desde`, `:hasta`, `:tramo` y `:escaneo` | `consultas.py`, `consultas_disco.py` |
+| Parámetros `$P{}` | `:desde`, `:hasta`, `:tramo`, `:nombre` (proceso) y `:escaneo` | `consultas*.py` |
 | `$R{}` y ficheros de recursos | `t("clave")` y `es.json` | `textos.js` |
 | JasperPrint (informe ya relleno) | Modelo JSON | `modelo.py` |
 | JasperViewer (informe incrustado) | PDF dentro de la página | `index.html`, `vistaInforme.js` |
@@ -113,15 +135,15 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 |---|---|
 | 1. Estructura | Cabecera, columnas, detalle y pie con fecha y página: `pdf.js` |
 | 2. Fuente de datos | Base SQLite propia. No se ha usado ningún asistente ni diseñador de informes: la plantilla está escrita en código |
-| 3. Filtros | Secciones, intervalo de fechas, tamaño de línea y escaneos que se comparan. Se filtra en SQL: `filtros.py`, `consultas.py` |
-| 4. Cálculos | Líneas numeradas, recuento de muestras y archivos, subtotales por hora, día o carpeta y total general: `calculos.py`, `secciones_carpetas.py` |
+| 3. Filtros | Secciones, intervalo de fechas, marca, proceso, tamaño de línea y escaneos que se comparan. Se filtra en SQL: `filtros.py`, `consultas.py` |
+| 4. Cálculos | Líneas numeradas, recuento de muestras y archivos, subtotales por hora, día, carpeta u objetivo y total general: `calculos.py` y los ficheros `secciones_*.py` |
 | 5. Gráficos | Líneas, sectores y barras, con los mismos datos que las tablas: `graficos.js` |
 | 6. Librería de informes | pdfmake |
 | 7. Integración | Vista previa, *Refrescar*, *Imprimir* y *Exportar PDF* desde la interfaz: `vistaInforme.js` |
 
 ## Decisiones de diseño
 
-- **Cada línea resume un tramo.** A una muestra cada 2 s, un día son 43.200 filas. El tramo automático es de 1, 5 o 15 minutos, o de 1 hora, según el intervalo. El máximo son 1000 líneas.
+- **Cada línea resume un tramo.** A una muestra cada 2 s, un día son 43.200 filas. El tramo automático es de 10 segundos, de 1, 5 o 15 minutos, o de 1 hora, según el intervalo. El máximo son 1000 líneas.
 - **Los grupos son horas**, o días cuando cada línea ya es de una hora.
 - **La media se calcula con las muestras, no con las medias de cada tramo.** Si un tramo tiene 3 muestras y otro 30, no pueden pesar igual. Por eso SQL devuelve sumas y recuentos, y se divide al final.
 - **Los porcentajes no se suman.** CPU y RAM llevan media, máximo y mínimo. Los totales son de bytes transferidos.
@@ -132,6 +154,11 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 - **Los totales de carpetas siempre cuadran.** Lo que no cabe en la tabla se suma en «otras», y el total coincide con el del escaneo.
 - **Al comparar, cada archivo cuenta una vez.** Se comparan piezas que no se pisan. Si se compararan todos los niveles, un archivo nuevo saldría en su carpeta y en todas las que la contienen.
 - **Solo se guardan los escaneos terminados.** Uno cancelado daría tamaños falsos al comparar.
+- **100 % de CPU es todo el procesador.** `top` usa otra escala, en la que 100 % es un núcleo. Aquí todos los procesos suman el uso del equipo, y por eso se puede decir cuánto aporta cada uno.
+- **La media de un proceso cuenta todas las tomas.** Si en una no estaba entre los que más gastan, cuenta como 0. Si no, un proceso que trabaja un minuto parecería trabajar toda la hora.
+- **Superaciones seguidas son un solo evento** si entre ellas pasan 15 segundos o menos. Si no, una CPU que oscila alrededor del límite crearía un evento cada 2 segundos.
+- **El total de eventos no suma sus duraciones**, porque dos límites superados a la vez contarían dos veces el mismo rato.
+- **La GPU dormida no se toca.** En un portátil, leerla la despierta y gasta batería. Si está dormida se anota un 0; si está despierta pero sin trabajo, se lee cada 30 segundos.
 - **Flask** porque es síncrono, igual que SQLite, y basta para una aplicación local.
 
 ## Seguridad y privacidad
@@ -139,11 +166,16 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 - El servidor solo escucha en `127.0.0.1` y rechaza peticiones dirigidas a otros dominios.
 - Las consultas siempre llevan parámetros.
 - `data/` está en `.gitignore`: los datos reales no se suben al repositorio.
-- El PDF de datos reales **incluye el nombre del equipo y, si hay escaneos, los nombres de tus carpetas**. La opción de anonimizar llega en la Fase 4.
+- El PDF de datos reales **incluye el nombre del equipo, los de los programas que usas, los de tus marcas y, si hay escaneos, los de tus carpetas**. La opción de anonimizar llega en la Fase 4.
 
 ## Límites conocidos
 
-- Las muestras se borran a los 30 días (`DIAS_RETENCION`).
+- Las muestras y los eventos se borran a los 30 días (`DIAS_RETENCION`). Los procesos, a los 7, porque ocupan mucho más.
+- De los procesos se guardan los 15 que más CPU usan, los 15 que más RAM usan y los que sigues. Los demás van en «Resto del sistema».
+- La memoria de un proceso no incluye la que comparte con otros, para no contarla varias veces.
+- Los objetivos solo cuentan desde que se crean y mientras se graba.
+- El uso de la GPU puede tardar hasta 30 segundos en aparecer.
+- El uso de cada núcleo solo se ve en vivo: no se guarda.
 - La red y el disco solo cuentan dispositivos físicos, para no sumar dos veces una VPN o una partición.
 - El primer y el último tramo pueden estar incompletos; la columna «Muestras» lo indica.
 - En Windows no hay bloqueo entre recolectores.
@@ -152,7 +184,7 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 
 1. ~~Informe de sesión completo~~
 2. ~~Almacenamiento, selector de secciones y plantillas~~
-3. Marcas, objetivos, procesos e informe de incidente; GPU y temperaturas
+3. ~~Marcas, objetivos, procesos e informe de incidente; GPU y temperaturas~~
 4. Excel, CSV, HTML, JSON y Markdown; anonimizado; inglés y valenciano
 
 ## Licencias de terceros
