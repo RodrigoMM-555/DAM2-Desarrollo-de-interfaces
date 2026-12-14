@@ -8,6 +8,7 @@ const LETRA_IMAGEN = 21;
 const LETRA_PANTALLA = 14;
 const ANCHO_ESTRECHO = 420; // en un móvil, la leyenda va debajo
 const LARGO_NOMBRE = 30;
+const LARGO_NOMBRE_ESTRECHO = 16;
 const PASOS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
 
 // ---------- Líneas ----------
@@ -88,8 +89,8 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
 // ---------- Sectores y barras ----------
 
 /** Recorta por el principio: en una ruta, lo que la distingue está al final. */
-export function acortar(nombre) {
-  return nombre.length > LARGO_NOMBRE ? `…${nombre.slice(1 - LARGO_NOMBRE)}` : nombre;
+export function acortar(nombre, largo = LARGO_NOMBRE) {
+  return nombre.length > largo ? `…${nombre.slice(1 - largo)}` : nombre;
 }
 
 function configurarSectores(grafico, { formato, colores, letra, estrecho }) {
@@ -113,13 +114,14 @@ function configurarSectores(grafico, { formato, colores, letra, estrecho }) {
   };
 }
 
-function configurarBarras(grafico, { formato, colores, letra }) {
+function configurarBarras(grafico, { formato, colores, letra, estrecho }) {
+  const largo = estrecho ? LARGO_NOMBRE_ESTRECHO : LARGO_NOMBRE;
   const hayNegativos = grafico.elementos.some((e) => e.valor < 0);
   const escribir = hayNegativos ? formato.tamanoConSigno : formato.tamano;
   return {
     type: "bar",
     data: {
-      labels: grafico.elementos.map((e) => acortar(formato.texto(e.nombre))),
+      labels: grafico.elementos.map((e) => acortar(formato.texto(e.nombre), largo)),
       datasets: [{
         data: grafico.elementos.map((e) => e.valor),
         // Con diferencias, el color refuerza el signo: crecer es vino; encoger, petróleo.
@@ -139,7 +141,7 @@ function configurarBarras(grafico, { formato, colores, letra }) {
         x: {
           grid: { color: colores.linea },
           border: { display: false },
-          ticks: { maxTicksLimit: 5, maxRotation: 0, color: colores.texto, font: { size: letra }, callback: (x) => escribir(x) },
+          ticks: { maxTicksLimit: estrecho ? 3 : 5, maxRotation: 0, color: colores.texto, font: { size: letra }, callback: (x) => escribir(x) },
         },
         y: { grid: { display: false }, ticks: { autoSkip: false, color: colores.texto, font: { size: letra } } },
       },
