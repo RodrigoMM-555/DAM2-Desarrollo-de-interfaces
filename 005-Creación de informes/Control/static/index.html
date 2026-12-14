@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor del equipo</title>
+  <link rel="icon" href="icono.svg">
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="vendor/pdfmake.min.js" defer></script>
+  <script src="js/app.js" type="module"></script>
+</head>
+<body>
+  <!-- Los textos se rellenan desde i18n/*.json con las claves data-t -->
+  <a class="saltar" href="#informe" data-t="app.saltar"></a>
+
+  <header class="cabecera">
+    <h1 data-t="app.titulo"></h1>
+    <span id="etiqueta-demo" class="etiqueta" data-t="app.demo" hidden></span>
+    <span id="estado-recolector" class="estado" role="status"></span>
+    <button id="boton-recolector" type="button" hidden></button>
+  </header>
+
+  <main class="contenido">
+    <form id="filtros" class="filtros" novalidate>
+      <h2 data-t="filtros.titulo"></h2>
+
+      <fieldset aria-describedby="ayuda-rapidos">
+        <legend data-t="filtros.rapidos"></legend>
+        <div class="rapidos">
+          <button type="button" data-horas="1" data-t="filtros.1h"></button>
+          <button type="button" data-horas="6" data-t="filtros.6h"></button>
+          <button type="button" data-horas="24" data-t="filtros.24h"></button>
+          <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+        </div>
+        <p id="ayuda-rapidos" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+      </fieldset>
+
+      <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde" required></label>
+      <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta" required></label>
+      <label><span data-t="filtros.tramo"></span>
+        <select name="tramo">
+          <option value="auto" data-t="filtros.tramo.auto"></option>
+          <option value="60" data-t="filtros.tramo.60"></option>
+          <option value="300" data-t="filtros.tramo.300"></option>
+          <option value="900" data-t="filtros.tramo.900"></option>
+          <option value="3600" data-t="filtros.tramo.3600"></option>
+        </select>
+      </label>
+
+      <button id="generar" class="principal" data-t="accion.generar"></button>
+      <p id="disponibles" class="ayuda"></p>
+    </form>
+
+    <section id="informe" class="informe" aria-labelledby="titulo-vista" tabindex="-1">
+      <div class="barra">
+        <h2 id="titulo-vista" data-t="vista.titulo"></h2>
+        <button id="refrescar" type="button" data-t="accion.refrescar" disabled></button>
+        <button id="imprimir" type="button" data-t="accion.imprimir" disabled></button>
+        <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
+      </div>
+      <p id="aviso" class="ayuda" role="status"></p>
+
+      <!-- Solo se ve uno de estos bloques a la vez (data-panel) -->
+      <div class="mensaje" data-panel="inicial"><p data-t="vista.inicial"></p></div>
+      <div class="mensaje" data-panel="cargando" hidden>
+        <div class="girando" aria-hidden="true"></div>
+        <p data-t="vista.cargando"></p>
+      </div>
+      <div class="mensaje" data-panel="sinDatos" hidden>
+        <h2 data-t="sinDatos.titulo"></h2>
+        <p id="sin-datos-texto"></p>
+        <p id="sin-datos-disponibles"></p>
+        <button id="usar-disponibles" type="button" data-t="sinDatos.usar"></button>
+      </div>
+      <div class="mensaje error" data-panel="error" role="alert" hidden>
+        <h2 data-t="error.titulo"></h2>
+        <p id="error-texto"></p>
+      </div>
+      <dl id="cifras" class="cifras" data-panel="listo" hidden></dl>
+      <iframe id="vista" class="vista" data-panel="listo" hidden></iframe>
+    </section>
+  </main>
+</body>
+</html>

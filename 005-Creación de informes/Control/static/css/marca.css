@@ -1,0 +1,21 @@
+/* Marca rocodrigo. Es el único sitio donde se definen los colores y la fuente:
+   la interfaz, los gráficos y el PDF leen estas variables. */
+
+@font-face { font-family: Ubuntu; src: url("../vendor/ubuntu/Ubuntu-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: Ubuntu; src: url("../vendor/ubuntu/Ubuntu-Bold.ttf"); font-weight: 700; }
+
+:root {
+  --fuente: Ubuntu, Arial, sans-serif;
+
+  --petroleo-900: #20544f;
+  --petroleo-700: #31817b;
+  --vino-700: #702b3d;
+  --vino-900: #421b29;
+  --amarillo: #f8cf69;
+  --menta-100: #eaf4f2;
+  --tinta: #172033;
+  --suave: #566074;      /* gris del manual, algo más oscuro para leerse mejor */
+  --linea: #d5e2e2;
+  --borde-control: #6f8a88; /* 3:1 sobre blanco, exigido en los bordes de controles */
+  --blanco: #ffffff;
+}
