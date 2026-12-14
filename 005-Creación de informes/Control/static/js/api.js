@@ -20,10 +20,16 @@ async function pedir(ruta, opciones) {
   return datos;
 }
 
+const ordenar = (ruta, datos = {}) =>
+  pedir(ruta, { method: "POST", headers: { "X-Monitor": "1" }, body: new URLSearchParams(datos) });
+
 export const leerEstado = () => pedir("api/estado");
+export const ordenarRecolector = (accion) => ordenar(`api/recolector/${accion}`);
 
-export const pedirInforme = (filtros) =>
-  pedir(`api/informes/sesion?${new URLSearchParams(filtros)}`);
+export const leerPlantillas = () => pedir("api/plantillas");
+export const pedirInforme = (filtros) => pedir(`api/informes?${new URLSearchParams(filtros)}`);
 
-export const ordenarRecolector = (accion) =>
-  pedir(`api/recolector/${accion}`, { method: "POST", headers: { "X-Monitor": "1" } });
+export const leerEscaneos = () => pedir("api/escaneos");
+export const iniciarEscaneo = (carpeta) => ordenar("api/escaneos/iniciar", { carpeta });
+export const cancelarEscaneo = () => ordenar("api/escaneos/cancelar");
+export const leerCarpeta = (filtros) => pedir(`api/carpetas?${new URLSearchParams(filtros)}`);

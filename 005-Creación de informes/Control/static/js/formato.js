@@ -1,12 +1,16 @@
 // Formato de números y fechas según el idioma y la zona horaria del informe.
 // Los datos llegan en bruto (bytes, epoch UTC); aquí es donde se «visten».
+// Cada función lleva el nombre de un «tipo» del modelo: formato[tipo](valor).
+
+import { t } from "./textos.js";
 
 const MB = 1e6;
 const GB = 1e9;
 
 export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
-  const numero = (decimales) =>
+  const numero = (decimales, signo = "auto") =>
     new Intl.NumberFormat(idioma, {
+      signDisplay: signo,
       minimumFractionDigits: decimales,
       maximumFractionDigits: decimales,
       useGrouping: "always",
@@ -19,13 +23,31 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
   const cero = numero(0);
   const uno = numero(1);
   const dos = numero(2);
+  const conSigno = numero(1, "exceptZero");
+  const tamano = (bytes, n = uno) =>
+    Math.abs(bytes) < GB ? `${n.format(bytes / MB)} MB` : `${n.format(bytes / GB)} GB`;
 
   const formato = {
     entero: (n) => cero.format(n),
     porcentaje: (n) => uno.format(n),
     megabytes: (bytes) => uno.format(bytes / MB),
     velocidad: (bytesPorSegundo) => dos.format(bytesPorSegundo / MB),
-    tamano: (bytes) => (bytes < GB ? `${uno.format(bytes / MB)} MB` : `${uno.format(bytes / GB)} GB`),
+    tamano: (bytes) => tamano(bytes),
+    tamanoConSigno: (bytes) => tamano(bytes, conSigno),
+    /** Un nombre propio llega como texto; uno de la aplicación, como { clave, datos }. */
+    texto: (valor) => (typeof valor === "string" ? valor : t(valor.clave, valor.datos)),
+    porcentaje_unidad: (n) => `${uno.format(n)} %`,
+    diferencia: (bytes) => conSigno.format(bytes / MB),
+    cambio: (n) => (n === null ? t("carpeta.nueva") : conSigno.format(n)),
+    momento: (epoch) => `${formato.diaCorto(epoch)} ${formato.hora(epoch)}`,
+    ocupacion: ({ usado, total }) =>
+      t("informe.deTotal", {
+        usado: formato.gigabytes(usado),
+        total: formato.gigabytes(total),
+        pct: uno.format((100 * usado) / total),
+      }),
+    escaneo: ({ fecha: epoch, bytes }) =>
+      t("dato.escaneo.valor", { fecha: formato.fechaHora(epoch), bytes: tamano(bytes) }),
     gigabytes: (bytes) => `${uno.format(bytes / GB)} GB`,
     hora: fecha({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
     diaCorto: fecha({ day: "numeric", month: "short" }),

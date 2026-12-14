@@ -1,11 +1,12 @@
 // Renderizador PDF: convierte el modelo del informe en un documento de pdfmake.
-// Cada función corresponde a una banda. Aquí no se calcula nada: solo se da formato.
+// Aquí no se calcula nada: solo se da formato. Como todas las secciones tienen la
+// misma forma (datos, gráficos y tablas), el mismo código sirve para todas.
 
 import { t } from "../textos.js";
 
 const ANCHO_A4 = 842; // en horizontal, en puntos
 const MARGEN = 36;
-const ANCHOS = [28, 40, 48, "*", "*", "*", "*", "*", "*", "*", "*"];
+const SEPARACION = 24;
 
 /** Definición del documento. Es una función pura, así que se puede probar sin navegador. */
 export function crearDefinicion(modelo, { formato, imagenes, colores }) {
@@ -14,11 +15,12 @@ export function crearDefinicion(modelo, { formato, imagenes, colores }) {
     pageSize: "A4",
     pageOrientation: "landscape",
     pageMargins: [MARGEN, 58, MARGEN, 44],
-    info: { title: t("informe.titulo"), creator: t("app.titulo") },
+    info: { title: titulo(modelo), creator: t("app.titulo") },
     defaultStyle: { font: "Ubuntu", fontSize: 9, color: colores.texto },
     styles: {
       titulo: { fontSize: 22, bold: true, color: colores.oscuro },
-      apartado: { fontSize: 13, bold: true, color: colores.oscuro, margin: [0, 14, 0, 6] },
+      seccion: { fontSize: 15, bold: true, color: colores.oscuro, margin: [0, 12, 0, 2] },
+      apartado: { fontSize: 11, bold: true, color: colores.oscuro, margin: [0, 10, 0, 5] },
       encabezado: { bold: true, color: colores.blanco, fillColor: colores.oscuro },
       grupo: { bold: true, color: colores.oscuro, fillColor: colores.claro },
       subtotal: { bold: true, color: colores.secundario },
@@ -26,21 +28,24 @@ export function crearDefinicion(modelo, { formato, imagenes, colores }) {
     },
     header: bandaPageHeader(contexto),
     footer: bandaPageFooter(contexto),
-    content: [
-      bandaTitle(contexto),
-      bandaSummary(contexto),
-      bandaGraficos(contexto),
-      { text: t("informe.detalle"), style: "apartado", pageBreak: "before", margin: [0, 0, 0, 6] },
-      ...tablasDetalle(contexto),
-    ],
+    content: [bandaTitle(contexto), ...secciones(contexto)],
   };
 }
 
-const intervalo = ({ modelo, formato }) =>
-  t("informe.intervalo", {
-    desde: formato.fechaHora(modelo.pageHeader.desde),
-    hasta: formato.fechaHora(modelo.pageHeader.hasta),
-  });
+const titulo = (modelo) => t(`plantilla.${modelo.title.plantilla}`);
+
+/** De qué datos habla el informe: el intervalo, el escaneo o los dos. */
+function alcance({ modelo, formato }) {
+  const { desde, hasta, escaneo } = modelo.pageHeader;
+  const partes = [];
+  if (desde !== null) {
+    partes.push(t("informe.intervalo", { desde: formato.fechaHora(desde), hasta: formato.fechaHora(hasta) }));
+  }
+  if (escaneo) partes.push(t("informe.escaneo", { raiz: escaneo.raiz, fecha: formato.fechaHora(escaneo.fin) }));
+  return partes.join(" · ");
+}
+
+// ---------- pageHeader, pageFooter y title ----------
 
 // pageHeader: se repite en todas las páginas.
 function bandaPageHeader(contexto) {
@@ -50,8 +55,8 @@ function bandaPageHeader(contexto) {
     fontSize: 8,
     color: colores.suave,
     columns: [
-      { text: `${t("informe.titulo")} · ${modelo.pageHeader.equipo?.nombre ?? ""}` },
-      { text: intervalo(contexto), alignment: "right" },
+      { width: "auto", text: `${titulo(modelo)} · ${modelo.pageHeader.equipo?.nombre ?? ""}` },
+      { width: "*", text: alcance(contexto), alignment: "right" },
     ],
   });
 }
@@ -72,173 +77,180 @@ function bandaPageFooter({ modelo, formato, colores }) {
 // title: solo al principio del informe.
 function bandaTitle(contexto) {
   const { modelo, formato, colores } = contexto;
-  const { equipo, tramo, zona } = modelo.pageHeader;
-  const dato = (clave, valor) => ({ text: [{ text: `${t(clave)}: `, bold: true }, valor] });
+  const { tramo, zona, escaneo } = modelo.pageHeader;
+  const notas = [];
+  if (tramo) notas.push(t("informe.zona", { zona, tramo: formato.duracion(tramo) }));
+  if (escaneo) notas.push(t("informe.tamanos"));
   return [
-    { text: t("informe.titulo"), style: "titulo" },
-    { text: intervalo(contexto), fontSize: 11, margin: [0, 2, 0, 6] },
-    ...(modelo.title.origen === "demo"
-      ? [{ text: t("informe.demo"), bold: true, color: colores.secundario, margin: [0, 0, 0, 6] }]
-      : []),
-    ...(equipo
-      ? [{
-          columnGap: 16,
-          columns: [
-            [dato("informe.equipo", equipo.nombre), dato("informe.sistema", equipo.sistema)],
-            [
-              dato("informe.procesador", t("informe.procesador.valor", equipo)),
-              dato("informe.memoria", formato.gigabytes(equipo.ram_bytes)),
-            ],
-          ],
-        }]
-      : []),
-    {
-      text: t("informe.zona", { zona, tramo: formato.duracion(tramo) }),
-      fontSize: 8, color: colores.suave, margin: [0, 6, 0, 0],
-    },
+    { text: titulo(modelo), style: "titulo" },
+    { text: alcance(contexto), fontSize: 11, margin: [0, 2, 0, 4] },
+    ...(modelo.title.origen === "demo" ? [{ text: t("informe.demo"), bold: true, color: colores.secundario }] : []),
+    { text: notas.join("\n"), fontSize: 8, color: colores.suave, margin: [0, 4, 0, 0] },
   ];
 }
 
-// summary: picos, totales y ocupación. Va al principio para leer antes la conclusión.
-function bandaSummary(contexto) {
-  return {
-    columnGap: 24,
+// ---------- Secciones ----------
+
+function secciones(contexto) {
+  const { modelo } = contexto;
+  let hayContenido = false; // ¿ya hay alguna sección antes, sin contar la portada?
+  return modelo.secciones.flatMap((seccion) => {
+    if (seccion.clave === "portada") return portada(contexto);
+    // Una sección con tabla larga empieza en página nueva, salvo la primera.
+    const larga = seccion.tablas.some((tabla) => tabla.summary);
+    const salto = hayContenido && larga ? { pageBreak: "before", margin: [0, 0, 0, 2] } : {};
+    hayContenido = true;
+    return pintarSeccion(seccion, salto, contexto);
+  });
+}
+
+function portada({ modelo, formato }) {
+  const { equipo } = modelo.pageHeader;
+  if (!equipo) return [];
+  const dato = (clave, valor) => ({ text: [{ text: `${t(clave)}: `, bold: true }, valor] });
+  return [{
+    margin: [0, 8, 0, 0],
+    columnGap: SEPARACION,
     columns: [
-      { width: "*", stack: [tablaNiveles(contexto), ...ocupacion(contexto)] },
-      { width: "*", stack: [tablaVolumen(contexto)] },
+      [dato("informe.equipo", equipo.nombre), dato("informe.sistema", equipo.sistema)],
+      [
+        dato("informe.procesador", t("informe.procesador.valor", equipo)),
+        dato("informe.memoria", formato.gigabytes(equipo.ram_bytes)),
+      ],
     ],
-  };
+  }];
 }
 
-function tablaNiveles({ modelo, formato, colores }) {
-  const claves = ["metrica", "media", "max", "min", "pico"];
-  const variosDias = formato.variosDias(modelo.pageHeader.desde, modelo.pageHeader.hasta);
-  const pico = (epoch) => (variosDias ? `${formato.diaCorto(epoch)} ` : "") + formato.hora(epoch);
-  return tablaPequena("niveles", claves, colores, modelo.summary.niveles.map((nivel) => [
-    t(`metrica.${nivel.clave}`),
-    formato.porcentaje(nivel.media),
-    formato.porcentaje(nivel.max),
-    formato.porcentaje(nivel.min),
-    pico(nivel.inicio_pico),
-  ]));
-}
+function pintarSeccion(seccion, salto, contexto) {
+  const encabezado = { text: t(`seccion.${seccion.clave}`), style: "seccion", ...salto };
+  if (seccion.noData) return [encabezado, { text: t(`seccionVacia.${seccion.noData}`), margin: [0, 4, 0, 0] }];
 
-function tablaVolumen({ modelo, formato, colores }) {
-  const { total, segundos } = modelo.summary;
-  const conceptos = ["bajada_bytes", "subida_bytes", "lectura_bytes", "escritura_bytes"];
-  return tablaPequena("volumen", ["concepto", "total", "velocidad"], colores, conceptos.map((clave) => [
-    t(`volumen.${clave}`),
-    formato.megabytes(total[clave]),
-    formato.velocidad(total[clave] / segundos),
-  ]));
-}
-
-function tablaPequena(nombre, columnas, colores, filas) {
-  const alinear = (texto, i) => ({ text: texto, noWrap: true, alignment: i === 0 ? "left" : "right" });
+  const cortas = seccion.tablas.filter((tabla) => !tabla.summary);
+  const largas = seccion.tablas.filter((tabla) => tabla.summary);
   return [
-    { text: t(`${nombre}.titulo`), style: "apartado" },
+    encabezado,
+    ...(seccion.datos.length ? [datos(seccion.datos, contexto)] : []),
+    ...(cortas.length ? [enColumnas(cortas.map((tabla) => tablaCorta(tabla, contexto)))] : []),
+    ...(seccion.graficos.length ? [graficos(seccion, contexto)] : []),
+    ...largas.flatMap((tabla) => tablaPorGrupos(tabla, contexto)),
+  ];
+}
+
+const enColumnas = (pilas) => ({
+  unbreakable: true, // un título no se separa de su tabla o su gráfico
+  columnGap: SEPARACION,
+  columns: pilas.map((stack) => ({ width: "*", stack })),
+});
+
+const datos = (lista, { formato }) => ({
+  columnGap: SEPARACION,
+  margin: [0, 4, 0, 0],
+  columns: lista.map(({ clave, tipo, valor }) => ({
+    width: "auto",
+    text: [{ text: `${t(`dato.${clave}`)}: `, bold: true }, formato[tipo](valor)],
+  })),
+});
+
+function graficos(seccion, { imagenes }) {
+  const cuantos = seccion.graficos.length;
+  const width = (ANCHO_A4 - 2 * MARGEN - SEPARACION * (cuantos - 1)) / cuantos;
+  return enColumnas(seccion.graficos.map((grafico) => [
+    { text: t(`grafico.${grafico.clave}`), style: "apartado" },
+    { image: imagenes[`${seccion.clave}/${grafico.clave}`], width },
+  ]));
+}
+
+// ---------- Tablas ----------
+
+const alineacion = ({ tipo }) => (tipo === "texto" ? "left" : "right");
+
+const celda = (fila, columna, { formato }) => ({
+  text: formato[columna.tipo](fila[columna.clave]),
+  alignment: alineacion(columna),
+});
+
+// columnHeader
+const cabeceraColumnas = (columnas) =>
+  columnas.map((columna) => ({
+    text: t(`columna.${columna.clave}`), style: "encabezado", alignment: alineacion(columna), noWrap: true,
+  }));
+
+function tablaCorta(tabla, contexto) {
+  const columnas = tabla.columnHeader;
+  return [
+    { text: t(`tabla.${tabla.clave}`), style: "apartado" },
     {
       table: {
         headerRows: 1,
-        widths: columnas.map((_, i) => (i === 0 ? "*" : "auto")),
+        widths: columnas.map(({ tipo }) => (tipo === "texto" ? "*" : "auto")),
         body: [
-          columnas.map((c, i) => ({ ...alinear(t(`${nombre}.${c}`), i), style: "encabezado" })),
-          ...filas.map((fila) => fila.map(alinear)),
+          cabeceraColumnas(columnas),
+          ...tabla.grupos[0].detail.map((fila) => columnas.map((columna) => celda(fila, columna, contexto))),
         ],
       },
-      layout: lineasFinas(colores),
+      layout: lineasFinas(contexto.colores),
     },
   ];
 }
 
-function ocupacion({ modelo, formato }) {
-  const { ocupacion: o, segundos } = modelo.summary;
-  const parte = (clave, usado, total) => ({
-    text: [
-      { text: `${t(clave)}: `, bold: true },
-      t("informe.deTotal", {
-        usado: formato.gigabytes(usado),
-        total: formato.gigabytes(total),
-        pct: formato.porcentaje((100 * usado) / total),
-      }),
-    ],
-    margin: [0, 2, 0, 0],
-  });
-  return [
-    { text: [{ text: `${t("informe.tiempo")}: `, bold: true }, formato.duracion(segundos)], margin: [0, 8, 0, 0] },
-    parte("informe.disco", o.disco_usado_bytes, o.disco_total_bytes),
-    ...(o.swap_total_bytes ? [parte("informe.swap", o.swap_usada_bytes, o.swap_total_bytes)] : []),
-  ];
-}
-
-function bandaGraficos({ modelo, imagenes }) {
-  const separacion = 24;
-  return {
-    unbreakable: true, // el título no se separa de su gráfico
-    columnGap: separacion,
-    columns: modelo.graficos.map((grafico) => ({
-      stack: [
-        { text: t(`grafico.${grafico.clave}`), style: "apartado" },
-        { image: imagenes[grafico.clave], width: (ANCHO_A4 - 2 * MARGEN - separacion) / 2 },
-      ],
-    })),
-  };
+function anchos(columnas) {
+  const conNombre = columnas.some(({ tipo }) => tipo === "texto");
+  const fijos = { numero: 28, inicio: 40, muestras: 48 };
+  return columnas.map(({ clave, tipo }) => fijos[clave] ?? (conNombre && tipo !== "texto" ? 80 : "*"));
 }
 
 // Una tabla por grupo (columnHeader, groupHeader, detail y groupFooter) y otra con
-// el total general. Las dos primeras filas son de cabecera: si el grupo se parte
-// entre dos páginas, pdfmake repite las columnas y el nombre del grupo.
-function tablasDetalle(contexto) {
-  const { modelo, formato, colores } = contexto;
-  const columnas = modelo.columnHeader;
+// el total general (summary). Las dos primeras filas son de cabecera: si el grupo se
+// parte entre dos páginas, pdfmake repite las columnas y el nombre del grupo.
+function tablaPorGrupos(tabla, contexto) {
+  const { formato, colores } = contexto;
+  const columnas = tabla.columnHeader;
 
-  const celda = (fila, { clave, tipo }) => ({ text: formato[tipo](fila[clave]), alignment: "right" });
+  // El rótulo del subtotal ocupa las primeras columnas, que no se agregan (N.º, Hora).
+  const filaAgregada = (clave, fila, style) => {
+    const rotulo = columnas.findIndex((columna) => columna.clave in fila);
+    return [
+      { text: t(clave, { lineas: formato.entero(fila.lineas) }), colSpan: rotulo, style, noWrap: true },
+      ...Array(rotulo - 1).fill({}),
+      ...columnas.slice(rotulo).map((columna) => ({ ...celda(fila, columna, contexto), style })),
+    ];
+  };
 
-  // Subtotal y total: el rótulo ocupa las columnas N.º y Hora, que no se agregan.
-  const filaAgregada = (clave, fila, style) => [
-    { text: t(clave, { lineas: formato.entero(fila.lineas) }), colSpan: 2, style, noWrap: true },
-    {},
-    ...columnas.slice(2).map((columna) => ({ ...celda(fila, columna), style })),
-  ];
-
-  const cabeceraGrupo = (grupo) => [
-    { text: rotuloGrupo(grupo, contexto), colSpan: columnas.length, style: "grupo" },
+  const cabeceraGrupo = ({ groupHeader }) => [
+    { text: rotuloGrupo(groupHeader, formato), colSpan: columnas.length, style: "grupo" },
     ...Array(columnas.length - 1).fill({}),
   ];
 
-  const cabeceraColumnas = () =>
-    columnas.map(({ clave }) => ({ text: t(`columna.${clave}`), style: "encabezado", alignment: "right" }));
-
-  const tabla = (headerRows, body) => ({
+  const construir = (headerRows, body) => ({
     fontSize: 8,
-    margin: [0, 0, 0, 8],
+    margin: [0, 8, 0, 0],
     table: {
       headerRows,
       keepWithHeaderRows: 1, // la cabecera nunca se queda sola al final de una página
       dontBreakRows: true,
-      widths: ANCHOS,
+      widths: anchos(columnas),
       body,
     },
     layout: lineasFinas(colores),
   });
 
   return [
-    ...modelo.grupos.map((grupo) =>
-      tabla(2, [
-        cabeceraColumnas(),
+    ...tabla.grupos.map((grupo) =>
+      construir(2, [
+        cabeceraColumnas(columnas),
         cabeceraGrupo(grupo),
-        ...grupo.detail.map((fila) => columnas.map((columna) => celda(fila, columna))),
+        ...grupo.detail.map((fila) => columnas.map((columna) => celda(fila, columna, contexto))),
         filaAgregada("informe.subtotal", grupo.groupFooter, "subtotal"),
       ]),
     ),
-    tabla(1, [cabeceraColumnas(), filaAgregada("informe.total", modelo.summary.total, "total")]),
+    construir(1, [cabeceraColumnas(columnas), filaAgregada("informe.total", tabla.summary, "total")]),
   ];
 }
 
-function rotuloGrupo(grupo, { modelo, formato }) {
-  const { inicio } = grupo.groupHeader;
-  if (modelo.pageHeader.agrupacion === "dia") return formato.dia(inicio);
-  const hora = inicio - (inicio % 3600);
+// groupHeader: una hora, un día o un nombre.
+function rotuloGrupo({ tipo, valor }, formato) {
+  if (tipo !== "hora") return formato[tipo](valor);
+  const hora = valor - (valor % 3600);
   return `${formato.dia(hora)}, ${formato.hora(hora)}–${formato.hora(hora + 3600)}`;
 }
 

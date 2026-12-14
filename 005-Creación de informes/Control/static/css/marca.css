@@ -18,4 +18,7 @@
   --linea: #d5e2e2;
   --borde-control: #6f8a88; /* 3:1 sobre blanco, exigido en los bordes de controles */
   --blanco: #ffffff;
+
+  /* Sectores del gráfico circular, en orden. El último es «Otras». */
+  --sectores: #31817b, #e0a526, #702b3d, #8bcfc8, #b5657a, #9aa7ad;
 }

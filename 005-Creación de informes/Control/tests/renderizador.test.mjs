@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { aCampoFecha, crearFormato, nombreFichero } from "../static/js/formato.js";
-import { cortarHuecos } from "../static/js/graficos.js";
+import { acortar, cortarHuecos } from "../static/js/graficos.js";
 import { crearDefinicion } from "../static/js/renderers/pdf.js";
 import { usarTextos } from "../static/js/textos.js";
 
@@ -32,30 +32,29 @@ test("el gráfico corta la línea cuando faltan tramos", () => {
 });
 
 function modeloDePrueba() {
-  const fila = {
-    lineas: 1, muestras: 30, cpu_media: 12.34, cpu_max: 50, cpu_min: 1, ram_media: 40, ram_max: 41, ram_min: 39,
-    bajada_bytes: 2e6, subida_bytes: 1e6, lectura_bytes: 0, escritura_bytes: 3e6,
-  };
+  const fila = { lineas: 1, muestras: 30, cpu_media: 12.34 };
   const grupo = (numero, inicio) => ({
-    groupHeader: { inicio }, detail: [{ numero, inicio, ...fila }], groupFooter: fila,
+    groupHeader: { tipo: "hora", valor: inicio },
+    detail: [{ numero, inicio, muestras: 30, cpu_media: 12.34 }],
+    groupFooter: fila,
   });
-  const columnas = [
-    ["numero", "entero"], ["inicio", "hora"], ["muestras", "entero"], ["cpu_media", "porcentaje"],
-    ["cpu_max", "porcentaje"], ["ram_media", "porcentaje"], ["ram_max", "porcentaje"], ["bajada_bytes", "megabytes"],
-    ["subida_bytes", "megabytes"], ["lectura_bytes", "megabytes"], ["escritura_bytes", "megabytes"],
-  ];
   return {
-    title: { origen: "real" },
-    pageHeader: { equipo: null, desde: DIEZ, hasta: DIEZ + 7200, tramo: 60, agrupacion: "hora", zona: "Europe/Madrid" },
+    title: { plantilla: "personalizada", origen: "real" },
+    pageHeader: { equipo: null, desde: DIEZ, hasta: DIEZ + 7200, tramo: 60, escaneo: null, zona: "Europe/Madrid" },
     pageFooter: { generado: DIEZ },
-    columnHeader: columnas.map(([clave, tipo]) => ({ clave, tipo })),
-    grupos: [grupo(1, DIEZ), grupo(2, DIEZ + 3600)],
-    graficos: [],
-    summary: {
-      total: { ...fila, lineas: 2 }, segundos: 120,
-      niveles: [{ clave: "cpu", media: 1, max: 2, min: 0, inicio_pico: DIEZ }],
-      ocupacion: { disco_usado_bytes: 1, disco_total_bytes: 2, swap_usada_bytes: 0, swap_total_bytes: 0 },
-    },
+    secciones: [
+      {
+        clave: "cpu", datos: [], graficos: [],
+        tablas: [{
+          clave: "tramos",
+          columnHeader: [["numero", "entero"], ["inicio", "hora"], ["muestras", "entero"], ["cpu_media", "porcentaje"]]
+            .map(([clave, tipo]) => ({ clave, tipo })),
+          grupos: [grupo(1, DIEZ), grupo(2, DIEZ + 3600)],
+          summary: { ...fila, lineas: 2 },
+        }],
+      },
+      { clave: "almacenamiento", noData: "sin_escaneos", datos: [], tablas: [], graficos: [] },
+    ],
   };
 }
 
@@ -72,14 +71,40 @@ test("el PDF tiene pie con fecha y página, grupos, subtotales y total", () => {
   assert.equal(tablas[0].table.body.at(-1)[0].text, "Subtotal (líneas: 1)");
   assert.equal(tablas[2].table.body[1][0].text, "Total general (líneas: 2)");
   // pdfmake exige que todas las filas tengan las mismas celdas.
-  for (const { table } of tablas) for (const fila of table.body) assert.equal(fila.length, 11);
+  for (const { table } of tablas) for (const fila of table.body) assert.equal(fila.length, 4);
 });
 
-test("no falta ningún texto en el fichero de idioma", () => {
-  const codigo = ["app.js", "graficos.js", "renderers/pdf.js"]
-    .map((f) => readFileSync(new URL(`../static/js/${f}`, import.meta.url), "utf8")).join();
-  const html = readFileSync(new URL("../static/index.html", import.meta.url), "utf8");
-  const claves = [...codigo.matchAll(/\bt\("([\w.]+)"/g), ...html.matchAll(/data-t="([\w.]+)"/g)].map((m) => m[1]);
-  assert.ok(claves.length > 30);
+test("una sección sin datos lo explica en el informe", () => {
+  const definicion = crearDefinicion(modeloDePrueba(), { formato, imagenes: {}, colores: {} });
+  assert.equal(definicion.content.at(-1).text, "Todavía no se ha escaneado ninguna carpeta.");
+});
+
+test("nombres, diferencias y cambios", () => {
+  assert.equal(formato.texto("Vídeos"), "Vídeos");
+  assert.equal(formato.texto({ clave: "carpeta.otras", datos: { n: 3 } }), "(otras: 3)");
+  assert.equal(formato.diferencia(2e6), "+2,0");
+  assert.equal(formato.cambio(-12.5), "-12,5");
+  assert.equal(formato.cambio(null), "nueva");
+  assert.equal(acortar("a/".repeat(30) + "final").length, 30);
+});
+
+test("no falta ningún texto en el fichero de idioma", async () => {
+  const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
+  const ficheros = ["app", "formato", "graficos", "interfaz", "vistaInforme", "vistaAlmacenamiento", "renderers/pdf"];
+  const codigo = ficheros.map((f) => leer(`static/js/${f}.js`)).join();
+  const claves = [
+    ...[...codigo.matchAll(/\bt\("([\w.]+)"/g)].map((m) => m[1]),
+    ...[...leer("static/index.html").matchAll(/data-t="([\w.]+)"/g)].map((m) => m[1]),
+    // Claves que escribe Python: errores, nombres de carpeta y grupos.
+    ...["filtros", "secciones_carpetas"].flatMap((f) => {
+      const python = leer(`monitor/reports/${f}.py`);
+      return [
+        ...[...python.matchAll(/ErrorFiltro\("(\w+)"\)/g)].map((m) => `error.${m[1]}`),
+        ...[...python.matchAll(/"clave": "(carpeta\.\w+)"/g)].map((m) => m[1]),
+      ];
+    }),
+    ...[...leer("monitor/storage_scan/escaner.py").matchAll(/ErrorEscaneo\("(\w+)"\)/g)].map((m) => `error.${m[1]}`),
+  ];
+  assert.ok(claves.length > 80);
   assert.deepEqual(claves.filter((clave) => !(clave in textos)), []);
 });

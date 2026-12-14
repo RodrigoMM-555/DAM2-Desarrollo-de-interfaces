@@ -13,74 +13,141 @@
 </head>
 <body>
   <!-- Los textos se rellenan desde i18n/*.json con las claves data-t -->
-  <a class="saltar" href="#informe" data-t="app.saltar"></a>
+  <a class="saltar" href="#principal" data-t="app.saltar"></a>
 
   <header class="cabecera">
     <h1 data-t="app.titulo"></h1>
+    <nav id="navegacion">
+      <a id="nav-informe" href="#/informe" data-t="nav.informe"></a>
+      <a id="nav-almacenamiento" href="#/almacenamiento" data-t="nav.almacenamiento"></a>
+    </nav>
     <span id="etiqueta-demo" class="etiqueta" data-t="app.demo" hidden></span>
     <span id="estado-recolector" class="estado" role="status"></span>
     <button id="boton-recolector" type="button" hidden></button>
   </header>
 
-  <main class="contenido">
-    <form id="filtros" class="filtros" novalidate>
-      <h2 data-t="filtros.titulo"></h2>
+  <main id="principal" tabindex="-1">
 
-      <fieldset aria-describedby="ayuda-rapidos">
-        <legend data-t="filtros.rapidos"></legend>
-        <div class="rapidos">
-          <button type="button" data-horas="1" data-t="filtros.1h"></button>
-          <button type="button" data-horas="6" data-t="filtros.6h"></button>
-          <button type="button" data-horas="24" data-t="filtros.24h"></button>
-          <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+    <!-- ========== Informe ========== -->
+    <div id="vista-informe" class="contenido">
+      <form id="filtros" class="lateral" novalidate>
+        <h2 data-t="filtros.titulo"></h2>
+
+        <label><span data-t="filtros.plantilla"></span><select name="plantilla"></select></label>
+        <fieldset>
+          <legend data-t="filtros.secciones"></legend>
+          <div id="secciones" class="casillas"></div>
+        </fieldset>
+
+        <fieldset id="filtro-intervalo" class="grupo">
+          <legend data-t="filtros.intervalo"></legend>
+          <div class="rapidos" role="group" aria-describedby="ayuda-rapidos">
+            <button type="button" data-horas="1" data-t="filtros.1h"></button>
+            <button type="button" data-horas="6" data-t="filtros.6h"></button>
+            <button type="button" data-horas="24" data-t="filtros.24h"></button>
+            <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+          </div>
+          <p id="ayuda-rapidos" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
+          <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
+          <label><span data-t="filtros.tramo"></span>
+            <select name="tramo">
+              <option value="auto" data-t="filtros.tramo.auto"></option>
+              <option value="60" data-t="filtros.tramo.60"></option>
+              <option value="300" data-t="filtros.tramo.300"></option>
+              <option value="900" data-t="filtros.tramo.900"></option>
+              <option value="3600" data-t="filtros.tramo.3600"></option>
+            </select>
+          </label>
+          <p id="disponibles" class="ayuda"></p>
+        </fieldset>
+
+        <fieldset id="filtro-escaneo" class="grupo" hidden>
+          <legend data-t="filtros.escaneos"></legend>
+          <label><span data-t="filtros.escaneo"></span><select name="escaneo"></select></label>
+          <label id="campo-comparar"><span data-t="filtros.comparar"></span><select name="comparar"></select></label>
+        </fieldset>
+
+        <button id="generar" class="principal" data-t="accion.generar"></button>
+      </form>
+
+      <section id="informe" class="panel" aria-labelledby="titulo-vista">
+        <div class="barra">
+          <h2 id="titulo-vista" data-t="vista.titulo"></h2>
+          <button id="refrescar" type="button" data-t="accion.refrescar" disabled></button>
+          <button id="imprimir" type="button" data-t="accion.imprimir" disabled></button>
+          <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
         </div>
-        <p id="ayuda-rapidos" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
-      </fieldset>
+        <p id="aviso" class="ayuda" role="status"></p>
 
-      <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde" required></label>
-      <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta" required></label>
-      <label><span data-t="filtros.tramo"></span>
-        <select name="tramo">
-          <option value="auto" data-t="filtros.tramo.auto"></option>
-          <option value="60" data-t="filtros.tramo.60"></option>
-          <option value="300" data-t="filtros.tramo.300"></option>
-          <option value="900" data-t="filtros.tramo.900"></option>
-          <option value="3600" data-t="filtros.tramo.3600"></option>
-        </select>
-      </label>
+        <!-- Solo se ve uno de estos bloques a la vez (data-panel) -->
+        <div class="mensaje" data-panel="inicial"><p data-t="vista.inicial"></p></div>
+        <div class="mensaje" data-panel="cargando" hidden>
+          <div class="girando" aria-hidden="true"></div>
+          <p data-t="vista.cargando"></p>
+        </div>
+        <div class="mensaje" data-panel="sinDatos" hidden>
+          <h2 id="sin-datos-titulo"></h2>
+          <p id="sin-datos-texto"></p>
+          <p id="sin-datos-disponibles"></p>
+          <button id="usar-disponibles" type="button" data-t="sinDatos.usar"></button>
+          <a id="ir-almacenamiento" class="boton" href="#/almacenamiento" data-t="sinDatos.irAlmacenamiento"></a>
+        </div>
+        <div class="mensaje error" data-panel="error" role="alert" hidden>
+          <h2 data-t="error.titulo"></h2>
+          <p id="error-texto"></p>
+        </div>
+        <dl id="cifras" class="cifras" data-panel="listo" hidden></dl>
+        <iframe id="vista" class="vista" data-panel="listo" hidden></iframe>
+      </section>
+    </div>
 
-      <button id="generar" class="principal" data-t="accion.generar"></button>
-      <p id="disponibles" class="ayuda"></p>
-    </form>
+    <!-- ========== Almacenamiento ========== -->
+    <div id="vista-almacenamiento" class="contenido" hidden>
+      <div class="lateral">
+        <form id="nuevo-escaneo" class="grupo">
+          <h2 data-t="escaneo.titulo"></h2>
+          <label><span data-t="escaneo.carpeta"></span>
+            <input id="carpeta" type="text" spellcheck="false" autocomplete="off" aria-describedby="ayuda-escaneo"></label>
+          <p id="ayuda-escaneo" class="ayuda" data-t="escaneo.ayuda"></p>
+          <button id="escanear" class="principal" data-t="escaneo.iniciar"></button>
+        </form>
+        <div id="progreso" class="grupo" hidden>
+          <progress id="barra-progreso"></progress>
+          <p id="progreso-texto"></p>
+          <p id="progreso-carpeta" class="ayuda una-linea"></p>
+          <button id="cancelar-escaneo" type="button" data-t="escaneo.cancelar"></button>
+        </div>
+        <p id="aviso-escaneo" role="status"></p>
 
-    <section id="informe" class="informe" aria-labelledby="titulo-vista" tabindex="-1">
-      <div class="barra">
-        <h2 id="titulo-vista" data-t="vista.titulo"></h2>
-        <button id="refrescar" type="button" data-t="accion.refrescar" disabled></button>
-        <button id="imprimir" type="button" data-t="accion.imprimir" disabled></button>
-        <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
+        <div id="elegir" class="grupo" hidden>
+          <h2 data-t="explorar.titulo"></h2>
+          <label><span data-t="explorar.escaneo"></span><select id="elegir-escaneo"></select></label>
+          <label><span data-t="explorar.comparar"></span><select id="elegir-comparar"></select></label>
+          <button id="crear-informe" type="button" data-t="explorar.informe"></button>
+        </div>
       </div>
-      <p id="aviso" class="ayuda" role="status"></p>
 
-      <!-- Solo se ve uno de estos bloques a la vez (data-panel) -->
-      <div class="mensaje" data-panel="inicial"><p data-t="vista.inicial"></p></div>
-      <div class="mensaje" data-panel="cargando" hidden>
-        <div class="girando" aria-hidden="true"></div>
-        <p data-t="vista.cargando"></p>
-      </div>
-      <div class="mensaje" data-panel="sinDatos" hidden>
-        <h2 data-t="sinDatos.titulo"></h2>
-        <p id="sin-datos-texto"></p>
-        <p id="sin-datos-disponibles"></p>
-        <button id="usar-disponibles" type="button" data-t="sinDatos.usar"></button>
-      </div>
-      <div class="mensaje error" data-panel="error" role="alert" hidden>
-        <h2 data-t="error.titulo"></h2>
-        <p id="error-texto"></p>
-      </div>
-      <dl id="cifras" class="cifras" data-panel="listo" hidden></dl>
-      <iframe id="vista" class="vista" data-panel="listo" hidden></iframe>
-    </section>
+      <section class="panel" aria-labelledby="titulo-carpeta">
+        <div id="sin-escaneos" class="mensaje" hidden><p data-t="explorar.vacio"></p></div>
+        <div id="explorador" class="explorador" hidden>
+          <nav id="ruta-carpeta"><ol id="migas" class="migas"></ol></nav>
+          <div>
+            <h2 id="titulo-carpeta" tabindex="-1"></h2>
+            <p id="resumen-carpeta"></p>
+          </div>
+          <div id="graficos-carpeta" class="graficos"></div>
+          <p id="sin-subcarpetas" class="ayuda" data-t="explorar.sinSubcarpetas" hidden></p>
+          <div class="desplazable">
+            <table>
+              <caption data-t="explorar.tabla"></caption>
+              <thead><tr id="cabecera-carpeta"></tr></thead>
+              <tbody id="filas-carpeta"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

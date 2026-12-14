@@ -1,10 +1,15 @@
-// Dibuja los gráficos del modelo con Chart.js y los devuelve como imágenes PNG.
+// Dibuja los gráficos del modelo con Chart.js, en pantalla o como imagen para el PDF.
 
 import { t } from "./textos.js";
 
-const ANCHO = 1000;
+const ANCHO = { media: 1000, completa: 2040 }; // media página o página completa
 const ALTO = 520;
+const LETRA_IMAGEN = 21;
+const LETRA_PANTALLA = 14;
+const LARGO_NOMBRE = 30;
 const PASOS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
+
+// ---------- Líneas ----------
 
 /** Si entre dos tramos falta alguno, mete un punto vacío para cortar la línea:
  *  con el equipo apagado no hay datos, y unir los extremos sería inventarlos. */
@@ -26,16 +31,14 @@ function marcasDeTiempo(desde, hasta, desfase) {
   return marcas;
 }
 
-function configurar(grafico, cabecera, formato, colores) {
+function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
   const { desde, hasta, tramo } = cabecera;
   const variosDias = formato.variosDias(desde, hasta);
-  const formatoY = formato[grafico.tipo];
   // El segundo trazo es discontinuo: se distingue también sin color.
   const estilos = [
     { borderColor: colores.principal, borderDash: [] },
     { borderColor: colores.secundario, borderDash: [10, 6] },
   ];
-
   return {
     type: "line",
     data: {
@@ -44,17 +47,15 @@ function configurar(grafico, cabecera, formato, colores) {
         data: cortarHuecos(serie.puntos, tramo),
         borderWidth: 3,
         pointRadius: serie.puntos.length === 1 ? 5 : 0,
-        backgroundColor: estilos[i].borderColor,
         ...estilos[i],
       })),
     },
     options: {
-      animation: false,
-      responsive: false,
-      devicePixelRatio: 1,
-      color: colores.texto,
       plugins: {
-        legend: { align: "end", labels: { usePointStyle: true, pointStyle: "line", pointStyleWidth: 50, font: { size: 22 } } },
+        legend: {
+          align: "end",
+          labels: { usePointStyle: true, pointStyle: "line", pointStyleWidth: 50, font: { size: letra }, color: colores.texto },
+        },
       },
       scales: {
         x: {
@@ -64,10 +65,7 @@ function configurar(grafico, cabecera, formato, colores) {
           afterBuildTicks: (eje) => { eje.ticks = marcasDeTiempo(desde, hasta, formato.desfase(desde)); },
           grid: { display: false },
           ticks: {
-            autoSkip: false,
-            maxRotation: 0,
-            color: colores.texto,
-            font: { size: 20 },
+            autoSkip: false, maxRotation: 0, color: colores.texto, font: { size: letra },
             callback: (x) => (variosDias ? [formato.hora(x), formato.diaCorto(x)] : formato.hora(x)),
           },
         },
@@ -76,26 +74,110 @@ function configurar(grafico, cabecera, formato, colores) {
           max: grafico.tipo === "porcentaje" ? 100 : undefined,
           grid: { color: colores.linea },
           border: { display: false },
-          ticks: { maxTicksLimit: 6, color: colores.texto, font: { size: 20 }, callback: (y) =>
-            grafico.tipo === "porcentaje" ? formato.entero(y) : formatoY(y) },
+          ticks: {
+            maxTicksLimit: 6, color: colores.texto, font: { size: letra },
+            callback: (y) => (grafico.tipo === "porcentaje" ? formato.entero(y) : formato.velocidad(y)),
+          },
         },
       },
     },
   };
 }
 
-/** Devuelve { uso: "data:image/png…", red: "data:image/png…" } */
-export async function dibujarGraficos(modelo, formato, colores) {
-  await document.fonts.load("22px Ubuntu"); // el canvas no espera a la fuente por sí solo
+// ---------- Sectores y barras ----------
+
+/** Recorta por el principio: en una ruta, lo que la distingue está al final. */
+export function acortar(nombre) {
+  return nombre.length > LARGO_NOMBRE ? `…${nombre.slice(1 - LARGO_NOMBRE)}` : nombre;
+}
+
+function configurarSectores(grafico, { formato, colores, letra }) {
+  const valores = grafico.elementos.map((e) => e.valor);
+  const total = valores.reduce((a, b) => a + b, 0);
+  return {
+    type: "pie",
+    data: {
+      // El porcentaje va en la leyenda: se puede leer sin distinguir los colores.
+      labels: grafico.elementos.map(
+        (e) => `${acortar(formato.texto(e.nombre))}: ${formato.porcentaje((100 * e.valor) / total)} %`,
+      ),
+      datasets: [{ data: valores, backgroundColor: colores.sectores, borderColor: colores.blanco, borderWidth: 3 }],
+    },
+    options: {
+      plugins: {
+        legend: { position: "right", labels: { font: { size: letra }, color: colores.texto, boxWidth: letra, padding: letra * 0.7 } },
+        tooltip: { callbacks: { label: (punto) => ` ${formato.tamano(punto.raw)}` } },
+      },
+    },
+  };
+}
+
+function configurarBarras(grafico, { formato, colores, letra }) {
+  const hayNegativos = grafico.elementos.some((e) => e.valor < 0);
+  const escribir = hayNegativos ? formato.tamanoConSigno : formato.tamano;
+  return {
+    type: "bar",
+    data: {
+      labels: grafico.elementos.map((e) => acortar(formato.texto(e.nombre))),
+      datasets: [{
+        data: grafico.elementos.map((e) => e.valor),
+        // Con diferencias, el color refuerza el signo: crecer es vino; encoger, petróleo.
+        backgroundColor: grafico.elementos.map((e) =>
+          grafico.clave === "cambios" && e.valor > 0 ? colores.secundario : colores.principal),
+        borderRadius: 4,
+        maxBarThickness: letra * 1.6,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (punto) => ` ${escribir(punto.raw)}` } },
+      },
+      scales: {
+        x: {
+          grid: { color: colores.linea },
+          border: { display: false },
+          ticks: { maxTicksLimit: 5, maxRotation: 0, color: colores.texto, font: { size: letra }, callback: (x) => escribir(x) },
+        },
+        y: { grid: { display: false }, ticks: { autoSkip: false, color: colores.texto, font: { size: letra } } },
+      },
+    },
+  };
+}
+
+const CONFIGURADORES = { lineas: configurarLineas, sectores: configurarSectores, barras: configurarBarras };
+
+async function crearGrafico(lienzo, grafico, contexto, opciones) {
+  await document.fonts.load("20px Ubuntu"); // el canvas no espera a la fuente por sí solo
   Chart.defaults.font.family = "Ubuntu";
+  const configuracion = CONFIGURADORES[grafico.forma](grafico, contexto);
+  Object.assign(configuracion.options, { animation: false, ...opciones });
+  return new Chart(lienzo, configuracion);
+}
+
+// ---------- Salidas ----------
+
+/** Gráfico interactivo. Devuelve el objeto Chart, que hay que destruir al cambiarlo. */
+export function dibujarEnPantalla(lienzo, grafico, contexto) {
+  return crearGrafico(lienzo, grafico, { ...contexto, letra: LETRA_PANTALLA },
+    { responsive: true, maintainAspectRatio: false });
+}
+
+/** Imágenes para el informe: { "cpu/cpu": "data:image/png…" } (sección/gráfico). */
+export async function dibujarImagenes(modelo, formato, colores) {
   const imagenes = {};
-  for (const grafico of modelo.graficos) {
-    const lienzo = document.createElement("canvas");
-    lienzo.width = ANCHO;
-    lienzo.height = ALTO;
-    const dibujo = new Chart(lienzo, configurar(grafico, modelo.pageHeader, formato, colores));
-    imagenes[grafico.clave] = lienzo.toDataURL("image/png");
-    dibujo.destroy();
+  for (const seccion of modelo.secciones) {
+    const ancho = seccion.graficos.length === 1 ? ANCHO.completa : ANCHO.media;
+    for (const grafico of seccion.graficos) {
+      const lienzo = document.createElement("canvas");
+      lienzo.width = ancho;
+      lienzo.height = ALTO;
+      const contexto = { cabecera: modelo.pageHeader, formato, colores, letra: LETRA_IMAGEN };
+      const dibujo = await crearGrafico(lienzo, grafico, contexto, { responsive: false, devicePixelRatio: 1 });
+      imagenes[`${seccion.clave}/${grafico.clave}`] = lienzo.toDataURL("image/png");
+      dibujo.destroy();
+    }
   }
   return imagenes;
 }
