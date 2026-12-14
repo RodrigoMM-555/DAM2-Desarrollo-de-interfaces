@@ -13,6 +13,7 @@ body {
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.25rem; }
 h2 { font-size: 1.125rem; color: var(--petroleo-900); }
+h2, .migas { overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 
 :focus-visible { outline: 3px solid var(--vino-700); outline-offset: 2px; }
@@ -135,7 +136,7 @@ input, select {
 .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.5rem; }
 figure { margin: 0; min-width: 0; }
 figcaption { font-weight: 700; margin-bottom: .5rem; }
-.lienzo { position: relative; height: 18rem; }
+.lienzo { position: relative; height: 20rem; }
 .desplazable { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; font-weight: 700; padding-bottom: .5rem; }

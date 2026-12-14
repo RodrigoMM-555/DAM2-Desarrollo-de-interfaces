@@ -6,6 +6,7 @@ const ANCHO = { media: 1000, completa: 2040 }; // media página o página comple
 const ALTO = 520;
 const LETRA_IMAGEN = 21;
 const LETRA_PANTALLA = 14;
+const ANCHO_ESTRECHO = 420; // en un móvil, la leyenda va debajo
 const LARGO_NOMBRE = 30;
 const PASOS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
 
@@ -91,7 +92,7 @@ export function acortar(nombre) {
   return nombre.length > LARGO_NOMBRE ? `…${nombre.slice(1 - LARGO_NOMBRE)}` : nombre;
 }
 
-function configurarSectores(grafico, { formato, colores, letra }) {
+function configurarSectores(grafico, { formato, colores, letra, estrecho }) {
   const valores = grafico.elementos.map((e) => e.valor);
   const total = valores.reduce((a, b) => a + b, 0);
   return {
@@ -105,7 +106,7 @@ function configurarSectores(grafico, { formato, colores, letra }) {
     },
     options: {
       plugins: {
-        legend: { position: "right", labels: { font: { size: letra }, color: colores.texto, boxWidth: letra, padding: letra * 0.7 } },
+        legend: { position: estrecho ? "bottom" : "right", labels: { font: { size: letra }, color: colores.texto, boxWidth: letra, padding: letra * 0.7 } },
         tooltip: { callbacks: { label: (punto) => ` ${formato.tamano(punto.raw)}` } },
       },
     },
@@ -160,7 +161,7 @@ async function crearGrafico(lienzo, grafico, contexto, opciones) {
 
 /** Gráfico interactivo. Devuelve el objeto Chart, que hay que destruir al cambiarlo. */
 export function dibujarEnPantalla(lienzo, grafico, contexto) {
-  return crearGrafico(lienzo, grafico, { ...contexto, letra: LETRA_PANTALLA },
+  return crearGrafico(lienzo, grafico, { ...contexto, letra: LETRA_PANTALLA, estrecho: lienzo.parentElement.clientWidth < ANCHO_ESTRECHO },
     { responsive: true, maintainAspectRatio: false });
 }
 
