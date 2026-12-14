@@ -26,3 +26,9 @@ ZONA = ZoneInfo(NOMBRE_ZONA)
 
 # Informe
 MAX_LINEAS_DETALLE = 1000
+
+# Almacenamiento
+PROFUNDIDAD_ESCANEO = 4  # niveles de carpetas que se guardan (mínimo 2)
+MAX_GRUPOS_CARPETAS = 8  # carpetas con apartado propio; el resto va a «Otras»
+MAX_FILAS_CARPETAS = 8   # líneas por grupo; el resto se suma en una línea
+MAX_CAMBIOS = 15         # carpetas que más han crecido o encogido

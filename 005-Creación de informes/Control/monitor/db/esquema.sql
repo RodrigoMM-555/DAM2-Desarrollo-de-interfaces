@@ -1,4 +1,4 @@
--- Esquema de la Fase 1. Todas las marcas de tiempo son epoch en UTC (segundos).
+-- Esquema de la base de datos. Todas las marcas de tiempo son epoch en UTC (segundos).
 -- Se guardan bytes y segundos, no velocidades: los bytes se pueden sumar sin error
 -- y la velocidad se calcula después (bytes / segundos).
 
@@ -33,3 +33,28 @@ CREATE TABLE IF NOT EXISTS equipo (
     nucleos      INTEGER NOT NULL,
     ram_bytes    INTEGER NOT NULL
 );
+
+-- Un escaneo terminado. Los que se cancelan o fallan no se guardan.
+CREATE TABLE IF NOT EXISTS storage_scans (
+    id           INTEGER PRIMARY KEY,
+    raiz         TEXT    NOT NULL,           -- carpeta escaneada, ruta completa
+    inicio       INTEGER NOT NULL,
+    fin          INTEGER NOT NULL,
+    bytes        INTEGER NOT NULL,
+    archivos     INTEGER NOT NULL,
+    sin_permiso  INTEGER NOT NULL            -- carpetas que no se han podido leer
+);
+
+-- Carpetas de cada escaneo, hasta la profundidad configurada.
+-- Siempre se cumple: bytes = bytes_propios + suma de los bytes de sus hijas.
+CREATE TABLE IF NOT EXISTS storage_nodes (
+    escaneo_id       INTEGER NOT NULL REFERENCES storage_scans(id) ON DELETE CASCADE,
+    ruta             TEXT    NOT NULL,       -- relativa a la raíz; '' es la propia raíz
+    padre            TEXT,                   -- ruta de la carpeta que la contiene
+    bytes            INTEGER NOT NULL,       -- con todo lo que hay dentro
+    archivos         INTEGER NOT NULL,
+    bytes_propios    INTEGER NOT NULL,       -- solo los archivos sueltos de la carpeta
+    archivos_propios INTEGER NOT NULL,
+    PRIMARY KEY (escaneo_id, ruta)
+);
+CREATE INDEX IF NOT EXISTS storage_nodes_padre ON storage_nodes (escaneo_id, padre);
