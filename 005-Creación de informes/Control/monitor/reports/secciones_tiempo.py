@@ -1,7 +1,8 @@
 """Secciones que salen de las muestras grabadas: resumen, CPU, RAM, red, disco y detalle."""
 
 from monitor import config
-from monitor.reports.calculos import PORCENTAJES, acumular, agrupar
+from monitor.reports.calculos import acumular, agrupar
+from monitor.reports.piezas import lineas, tabla_simple
 
 # Columna → tipo, que decide cómo se formatea.
 TIPOS = {
@@ -14,6 +15,12 @@ TIPOS = {
     "ram_media": "porcentaje",
     "ram_max": "porcentaje",
     "ram_min": "porcentaje",
+    "gpu_media": "porcentaje",
+    "gpu_max": "porcentaje",
+    "gpu_ram_max": "porcentaje",
+    "temp_gpu_max": "grados",
+    "temp_cpu_media": "grados",
+    "temp_cpu_max": "grados",
     "bajada_bytes": "megabytes",
     "subida_bytes": "megabytes",
     "lectura_bytes": "megabytes",
@@ -26,29 +33,28 @@ COLUMNAS = {
     "ram": ("ram_media", "ram_max", "ram_min"),
     "red": ("bajada_bytes", "subida_bytes"),
     "disco": ("lectura_bytes", "escritura_bytes"),
+    "sensores": ("gpu_media", "gpu_max", "gpu_ram_max", "temp_gpu_max", "temp_cpu_media", "temp_cpu_max"),
     "detalle": ("cpu_media", "cpu_max", "ram_media", "ram_max",
                 "bajada_bytes", "subida_bytes", "lectura_bytes", "escritura_bytes"),
 }
 
 
 def construir(clave, tramos, agrupacion, ocupacion):
-    """Devuelve la sección pedida: {clave, datos, tablas, graficos}."""
+    """Devuelve la sección pedida: {clave, datos, tablas, graficos}, o None sin datos."""
     if clave == "resumen":
         return _resumen(tramos, ocupacion)
-    graficos = {
-        "cpu": lambda: [_lineas("cpu", "porcentaje", tramos, {"media": _media("cpu"), "maximo": _campo("cpu_max")})],
-        "ram": lambda: [_lineas("ram", "porcentaje", tramos, {"media": _media("ram"), "maximo": _campo("ram_max")})],
-        "red": lambda: [_grafico_red(tramos)],
-        "disco": lambda: [_lineas("disco", "velocidad", tramos,
-                                  {"lectura": _velocidad("lectura_bytes"), "escritura": _velocidad("escritura_bytes")})],
-        "detalle": lambda: [],
-    }
+    if clave == "sensores" and not any(hay_datos(tramos, m) for m in ("gpu", "temp_gpu", "temp_cpu")):
+        return None
     return {
         "clave": clave,
         "datos": [],
         "tablas": [tabla_por_tramos(tramos, COLUMNAS[clave], agrupacion)],
-        "graficos": graficos[clave](),
+        "graficos": _graficos_de(clave, tramos),
     }
+
+
+def hay_datos(tramos, metrica):
+    return any(t[f"{metrica}_n"] for t in tramos)
 
 
 def cifras(tramos):
@@ -98,7 +104,7 @@ def _resumen(tramos, ocupacion):
     niveles = [
         {"metrica": {"clave": f"metrica.{m}"}, "media": r[f"{m}_media"], "max": r[f"{m}_max"],
          "min": r[f"{m}_min"], "pico": total.inicio_pico[m]}
-        for m in PORCENTAJES
+        for m in ("cpu", "ram", "gpu") if r[f"{m}_media"] is not None
     ]
     volumen = [
         {"concepto": {"clave": f"volumen.{campo}"}, "total": suma, "velocidad": suma / total.segundos}
@@ -121,26 +127,16 @@ def _resumen(tramos, ocupacion):
             tabla_simple("volumen", {"concepto": "texto", "total": "megabytes", "velocidad": "velocidad"}, volumen),
         ],
         "graficos": [
-            _lineas("uso", "porcentaje", tramos, {"cpu": _media("cpu"), "ram": _media("ram")}),
-            _grafico_red(tramos),
+            grafico_uso(tramos),
+            grafico_red(tramos),
         ],
-    }
-
-
-def tabla_simple(clave, columnas, filas):
-    """Tabla sin agrupar: un único grupo sin cabecera ni subtotal."""
-    return {
-        "clave": clave,
-        "columnHeader": [{"clave": c, "tipo": tipo} for c, tipo in columnas.items()],
-        "grupos": [{"groupHeader": None, "detail": filas, "groupFooter": None}],
-        "summary": None,
     }
 
 
 # ---------- Gráficos: los mismos tramos que las tablas ----------
 
 def _media(metrica):
-    return lambda t: t[f"{metrica}_suma"] / t["muestras"]
+    return lambda t: t[f"{metrica}_suma"] / t[f"{metrica}_n"] if t[f"{metrica}_n"] else None
 
 
 def _campo(campo):
@@ -151,18 +147,37 @@ def _velocidad(campo):
     return lambda t: t[campo] / t["segundos"]
 
 
-def _lineas(clave, tipo, tramos, series):
+def grafico_uso(tramos):
+    return lineas("uso", "porcentaje", tramos, {"cpu": _media("cpu"), "ram": _media("ram")})
+
+
+def grafico_red(tramos):
+    return lineas("red", "velocidad", tramos,
+                  {"bajada": _velocidad("bajada_bytes"), "subida": _velocidad("subida_bytes")})
+
+
+def grafico_disco(tramos):
+    return lineas("disco", "velocidad", tramos,
+                  {"lectura": _velocidad("lectura_bytes"), "escritura": _velocidad("escritura_bytes")})
+
+
+def graficos_sensores(tramos):
+    """GPU y temperaturas, solo con los sensores que tenga el equipo."""
+    graficos = []
+    if hay_datos(tramos, "gpu"):
+        graficos.append(lineas("gpu", "porcentaje", tramos, {"gpu": _media("gpu"), "gpu_ram": _media("gpu_ram")}))
+    temperaturas = {m: _media(m) for m in ("temp_cpu", "temp_gpu") if hay_datos(tramos, m)}
+    if temperaturas:
+        graficos.append(lineas("temperaturas", "grados", tramos, temperaturas))
+    return graficos
+
+
+def _graficos_de(clave, tramos):
+    if clave in ("cpu", "ram"):
+        return [lineas(clave, "porcentaje", tramos, {"media": _media(clave), "maximo": _campo(f"{clave}_max")})]
     return {
-        "clave": clave,
-        "forma": "lineas",
-        "tipo": tipo,
-        "series": [
-            {"clave": nombre, "puntos": [[t["inicio"], valor(t)] for t in tramos]}
-            for nombre, valor in series.items()
-        ],
-    }
-
-
-def _grafico_red(tramos):
-    return _lineas("red", "velocidad", tramos,
-                   {"bajada": _velocidad("bajada_bytes"), "subida": _velocidad("subida_bytes")})
+        "red": lambda: [grafico_red(tramos)],
+        "disco": lambda: [grafico_disco(tramos)],
+        "sensores": lambda: graficos_sensores(tramos),
+        "detalle": lambda: [],
+    }[clave]()

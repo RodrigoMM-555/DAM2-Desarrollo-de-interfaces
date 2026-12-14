@@ -19,7 +19,7 @@ import time
 
 from monitor import config
 from monitor.db import consultas
-from monitor.reports import secciones_carpetas, secciones_tiempo
+from monitor.reports import secciones_carpetas, secciones_procesos, secciones_tiempo
 from monitor.reports.catalogo import SECCIONES, plantilla_de
 
 
@@ -36,7 +36,12 @@ def construir(conexion, filtros, origen="real", ahora=None):
         if necesita == "intervalo":
             if not tramos:
                 return _sin_datos(clave, "sin_muestras")
-            return secciones_tiempo.construir(clave, tramos, agrupacion, ocupacion)
+            if clave == "procesos":
+                seccion = secciones_procesos.procesos(
+                    conexion, filtros.desde, filtros.hasta, tramos, ocupacion["ram_total_bytes"])
+                return seccion or _sin_datos(clave, "sin_procesos")
+            seccion = secciones_tiempo.construir(clave, tramos, agrupacion, ocupacion)
+            return seccion or _sin_datos(clave, "sin_sensores")
         if necesita is None:  # la portada solo usa pageHeader
             return {"clave": clave, "datos": [], "tablas": [], "graficos": []}
         if not filtros.escaneo:

@@ -9,7 +9,7 @@ const LETRA_PANTALLA = 14;
 const ANCHO_ESTRECHO = 420; // en un móvil, la leyenda va debajo
 const LARGO_NOMBRE = 30;
 const LARGO_NOMBRE_ESTRECHO = 16;
-const PASOS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
+const PASOS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
 
 // ---------- Líneas ----------
 
@@ -36,6 +36,9 @@ function marcasDeTiempo(desde, hasta, desfase) {
 function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
   const { desde, hasta, tramo } = cabecera;
   const variosDias = formato.variosDias(desde, hasta);
+  const marcas = marcasDeTiempo(desde, hasta, formato.desfase(desde));
+  const escribirHora = marcas[1]?.value - marcas[0]?.value < 60 ? formato.horaSegundos : formato.hora;
+  const escribirValor = grafico.tipo === "velocidad" ? formato.velocidad : formato.entero;
   // El segundo trazo es discontinuo: se distingue también sin color.
   const estilos = [
     { borderColor: colores.principal, borderDash: [] },
@@ -48,12 +51,20 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
         label: t(`metrica.${serie.clave}`),
         data: cortarHuecos(serie.puntos, tramo),
         borderWidth: 3,
+        pointHoverRadius: 5,
         pointRadius: serie.puntos.length === 1 ? 5 : 0,
         ...estilos[i],
       })),
     },
     options: {
+      interaction: { mode: "index", intersect: false }, // basta con pasar cerca de la línea
       plugins: {
+        tooltip: {
+          callbacks: {
+            title: ([punto]) => `${formato.diaCorto(punto.parsed.x)} ${formato.horaSegundos(punto.parsed.x)}`,
+            label: (punto) => ` ${punto.dataset.label}: ${formato[`${grafico.tipo}_unidad`](punto.parsed.y)}`,
+          },
+        },
         legend: {
           align: "end",
           labels: { usePointStyle: true, pointStyle: "line", pointStyleWidth: 50, font: { size: letra }, color: colores.texto },
@@ -64,11 +75,11 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
           type: "linear",
           min: desde,
           max: hasta,
-          afterBuildTicks: (eje) => { eje.ticks = marcasDeTiempo(desde, hasta, formato.desfase(desde)); },
+          afterBuildTicks: (eje) => { eje.ticks = marcas; },
           grid: { display: false },
           ticks: {
             autoSkip: false, maxRotation: 0, color: colores.texto, font: { size: letra },
-            callback: (x) => (variosDias ? [formato.hora(x), formato.diaCorto(x)] : formato.hora(x)),
+            callback: (x) => (variosDias ? [escribirHora(x), formato.diaCorto(x)] : escribirHora(x)),
           },
         },
         y: {
@@ -78,7 +89,7 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
           border: { display: false },
           ticks: {
             maxTicksLimit: 6, color: colores.texto, font: { size: letra },
-            callback: (y) => (grafico.tipo === "porcentaje" ? formato.entero(y) : formato.velocidad(y)),
+            callback: (y) => escribirValor(y),
           },
         },
       },
@@ -117,7 +128,7 @@ function configurarSectores(grafico, { formato, colores, letra, estrecho }) {
 function configurarBarras(grafico, { formato, colores, letra, estrecho }) {
   const largo = estrecho ? LARGO_NOMBRE_ESTRECHO : LARGO_NOMBRE;
   const hayNegativos = grafico.elementos.some((e) => e.valor < 0);
-  const escribir = hayNegativos ? formato.tamanoConSigno : formato.tamano;
+  const escribir = hayNegativos ? formato.tamanoConSigno : formato[grafico.tipo];
   return {
     type: "bar",
     data: {
@@ -165,6 +176,14 @@ async function crearGrafico(lienzo, grafico, contexto, opciones) {
 export function dibujarEnPantalla(lienzo, grafico, contexto) {
   return crearGrafico(lienzo, grafico, { ...contexto, letra: LETRA_PANTALLA, estrecho: lienzo.parentElement.clientWidth < ANCHO_ESTRECHO },
     { responsive: true, maintainAspectRatio: false });
+}
+
+/** Cambia los datos sin crear el gráfico de nuevo, para la vista en vivo. */
+export function actualizarEnPantalla(dibujo, grafico, contexto) {
+  const { data, options } = CONFIGURADORES[grafico.forma](grafico, { ...contexto, letra: LETRA_PANTALLA });
+  dibujo.data.datasets.forEach((serie, i) => { serie.data = data.datasets[i].data; });
+  Object.assign(dibujo.options.scales.x, options.scales.x);
+  dibujo.update("none");
 }
 
 /** Imágenes para el informe: { "cpu/cpu": "data:image/png…" } (sección/gráfico). */

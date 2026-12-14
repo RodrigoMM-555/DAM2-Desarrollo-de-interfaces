@@ -10,7 +10,8 @@ from datetime import datetime
 from itertools import groupby
 
 CAMPOS_SUMABLES = ("bajada_bytes", "subida_bytes", "lectura_bytes", "escritura_bytes")
-PORCENTAJES = ("cpu", "ram")
+# Métricas que no se suman: de ellas se da la media, el máximo y el mínimo.
+METRICAS = ("cpu", "ram", "gpu", "gpu_ram", "temp_gpu", "temp_cpu")
 
 
 class Acumulador:
@@ -21,10 +22,11 @@ class Acumulador:
         self.muestras = 0
         self.segundos = 0.0
         self.sumas = dict.fromkeys(CAMPOS_SUMABLES, 0)
-        self.suma_pct = dict.fromkeys(PORCENTAJES, 0.0)
-        self.maximo = dict.fromkeys(PORCENTAJES)
-        self.minimo = dict.fromkeys(PORCENTAJES)
-        self.inicio_pico = dict.fromkeys(PORCENTAJES)
+        self.recuento = dict.fromkeys(METRICAS, 0)  # muestras que sí tienen ese dato
+        self.suma = dict.fromkeys(METRICAS, 0.0)
+        self.maximo = dict.fromkeys(METRICAS)
+        self.minimo = dict.fromkeys(METRICAS)
+        self.inicio_pico = dict.fromkeys(METRICAS)
 
     def anadir(self, tramo):
         self.lineas += 1
@@ -32,8 +34,11 @@ class Acumulador:
         self.segundos += tramo["segundos"]
         for campo in CAMPOS_SUMABLES:
             self.sumas[campo] += tramo[campo]
-        for m in PORCENTAJES:
-            self.suma_pct[m] += tramo[f"{m}_suma"]
+        for m in METRICAS:
+            if not tramo[f"{m}_n"]:
+                continue  # no hay sensor, o no se pudo leer en este tramo
+            self.recuento[m] += tramo[f"{m}_n"]
+            self.suma[m] += tramo[f"{m}_suma"]
             if self.maximo[m] is None or tramo[f"{m}_max"] > self.maximo[m]:
                 self.maximo[m] = tramo[f"{m}_max"]
                 self.inicio_pico[m] = tramo["inicio"]
@@ -47,8 +52,8 @@ class Acumulador:
         medias de cada tramo: un tramo con 3 muestras pesaría igual que uno con 30.
         """
         fila = {"lineas": self.lineas, "muestras": self.muestras, **self.sumas}
-        for m in PORCENTAJES:
-            fila[f"{m}_media"] = self.suma_pct[m] / self.muestras
+        for m in METRICAS:
+            fila[f"{m}_media"] = self.suma[m] / self.recuento[m] if self.recuento[m] else None
             fila[f"{m}_max"] = self.maximo[m]
             fila[f"{m}_min"] = self.minimo[m]
         return fila

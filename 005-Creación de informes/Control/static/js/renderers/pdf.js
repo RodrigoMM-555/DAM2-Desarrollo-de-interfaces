@@ -165,14 +165,14 @@ function graficos(seccion, { imagenes }) {
 const alineacion = ({ tipo }) => (tipo === "texto" ? "left" : "right");
 
 const celda = (fila, columna, { formato }) => ({
-  text: formato[columna.tipo](fila[columna.clave]),
+  text: formato.celda(columna.tipo, fila[columna.clave]),
   alignment: alineacion(columna),
 });
 
 // columnHeader
 const cabeceraColumnas = (columnas) =>
   columnas.map((columna) => ({
-    text: t(`columna.${columna.clave}`), style: "encabezado", alignment: alineacion(columna), noWrap: true,
+    text: t(`columna.${columna.titulo ?? columna.clave}`), style: "encabezado", alignment: alineacion(columna), noWrap: true,
   }));
 
 function tablaCorta(tabla, contexto) {
@@ -196,7 +196,7 @@ function tablaCorta(tabla, contexto) {
 function anchos(columnas) {
   const conNombre = columnas.some(({ tipo }) => tipo === "texto");
   const fijos = { numero: 28, inicio: 40, muestras: 48 };
-  return columnas.map(({ clave, tipo }) => fijos[clave] ?? (conNombre && tipo !== "texto" ? 80 : "*"));
+  return columnas.map(({ clave, tipo }) => fijos[clave] ?? (conNombre && tipo !== "texto" ? 75 : "*"));
 }
 
 // Una tabla por grupo (columnHeader, groupHeader, detail y groupFooter) y otra con

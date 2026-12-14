@@ -10,6 +10,7 @@ clave: {"clave": "carpeta.sueltos"}. Se traducen al pintarlos.
 
 from monitor import config
 from monitor.db import consultas_disco as bd
+from monitor.reports.piezas import elementos, sumar
 
 PORCIONES = 6  # sectores del gráfico circular, contando «Otras»
 BARRAS = 10
@@ -31,11 +32,6 @@ def _sueltos(carpeta):
 
 def ultimo_nombre(ruta):
     return ruta.rsplit("/", 1)[-1]
-
-
-def sumar(filas, campos):
-    """Subtotal o total: número de líneas y suma de cada campo."""
-    return {"lineas": len(filas), **{campo: sum(f[campo] for f in filas) for campo in campos}}
 
 
 def recortar(filas, maximo, campos):
@@ -117,19 +113,12 @@ def graficos_de_reparto(carpeta, hijas, nietas):
     partes = _por_tamano([_linea(ultimo_nombre(h["ruta"]), h) for h in hijas] + _sueltos(carpeta))
     graficos = []
     if carpeta["bytes"]:
-        graficos.append(_elementos("reparto", "sectores", recortar(partes, PORCIONES, ("bytes",))))
+        graficos.append(elementos("reparto", "sectores", recortar(partes, PORCIONES, ("bytes",))))
     if nietas:
         prefijo = len(carpeta["ruta"]) + 1 if carpeta["ruta"] else 0
         mayores = [{"nombre": n["ruta"][prefijo:], "bytes": n["bytes"]} for n in nietas[:BARRAS]]
-        graficos.append(_elementos("mayores", "barras", mayores))
+        graficos.append(elementos("mayores", "barras", mayores))
     return graficos
-
-
-def _elementos(clave, forma, filas, campo="bytes"):
-    return {
-        "clave": clave, "forma": forma, "tipo": "tamano",
-        "elementos": [{"nombre": f["nombre"], "valor": f[campo]} for f in filas],
-    }
 
 
 # ---------- Evolución ----------
@@ -205,7 +194,7 @@ def evolucion(conexion, escaneo, anterior):
             "grupos": grupos,
             "summary": {**_con_cambio(sumar(todas, campos)), "lineas": numero},
         }],
-        "graficos": [_elementos("cambios", "barras", cambios, "diferencia")] if cambios else [],
+        "graficos": [elementos("cambios", "barras", cambios, "diferencia")] if cambios else [],
     }
 
 

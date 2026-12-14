@@ -38,6 +38,9 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
     texto: (valor) => (typeof valor === "string" ? valor : t(valor.clave, valor.datos)),
     porcentaje_unidad: (n) => `${uno.format(n)} %`,
     diferencia: (bytes) => conSigno.format(bytes / MB),
+    grados: (n) => uno.format(n),
+    grados_unidad: (n) => `${uno.format(n)} °C`,
+    velocidad_unidad: (n) => `${dos.format(n / MB)} MB/s`,
     cambio: (n) => (n === null ? t("carpeta.nueva") : conSigno.format(n)),
     momento: (epoch) => `${formato.diaCorto(epoch)} ${formato.hora(epoch)}`,
     ocupacion: ({ usado, total }) =>
@@ -50,6 +53,7 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
       t("dato.escaneo.valor", { fecha: formato.fechaHora(epoch), bytes: tamano(bytes) }),
     gigabytes: (bytes) => `${uno.format(bytes / GB)} GB`,
     hora: fecha({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+    horaSegundos: fecha({ hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }),
     diaCorto: fecha({ day: "numeric", month: "short" }),
     dia: fecha({ weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     fechaHora: fecha({
@@ -61,6 +65,11 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
       const horas = Math.floor(minutos / 60);
       return horas ? `${horas} h ${minutos % 60} min` : `${minutos} min`;
     },
+  };
+  /** Da formato a una celda. Sin la clave, la celda va vacía; con null, no hay dato. */
+  formato.celda = (tipo, valor) => {
+    if (valor === undefined) return "";
+    return valor === null && tipo !== "cambio" ? "–" : formato[tipo](valor);
   };
   /** ¿El intervalo [desde, hasta) toca más de un día? Entonces hay que escribir el día. */
   formato.variosDias = (desde, hasta) => formato.diaCorto(desde) !== formato.diaCorto(hasta - 1);

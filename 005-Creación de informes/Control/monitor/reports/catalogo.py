@@ -12,14 +12,16 @@ SECCIONES = {
     "ram": "intervalo",
     "red": "intervalo",
     "disco": "intervalo",
+    "sensores": "intervalo",
+    "procesos": "intervalo",
     "detalle": "intervalo",
     "almacenamiento": "escaneo",
     "evolucion": "comparacion",
 }
 
 PLANTILLAS = {
-    "sesion": ("portada", "resumen", "detalle"),
-    "metricas": ("portada", "cpu", "ram", "red", "disco"),
+    "sesion": ("portada", "resumen", "procesos", "detalle"),
+    "metricas": ("portada", "cpu", "ram", "red", "disco", "sensores"),
     "almacenamiento": ("portada", "almacenamiento", "evolucion"),
 }
 
