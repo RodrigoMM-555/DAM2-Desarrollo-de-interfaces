@@ -25,22 +25,39 @@ GUARDAR_EQUIPO = """
     VALUES (1, :nombre, :sistema, :procesador, :nucleos, :ram_bytes)
 """
 
-# Agrupa las muestras en tramos de :tramo segundos. Devuelve SUMAS y RECUENTOS,
-# no medias: así los subtotales y el total se calculan sumando sumas y dividiendo
-# al final, que da lo mismo que calcularlos con las muestras originales.
+INSERTAR_SENSORES = """
+    INSERT OR IGNORE INTO samples_sensors (ts, gpu_pct, gpu_ram_pct, temp_gpu, temp_cpu)
+    VALUES (:ts, :gpu_pct, :gpu_ram_pct, :temp_gpu, :temp_cpu)
+"""
+
+# Agrupa las muestras en tramos de :tramo segundos. Para cada métrica devuelve
+# cuántas muestras hay (_n), su SUMA, el máximo y el mínimo, pero no la media: así
+# los subtotales y el total se calculan sumando sumas y dividiendo al final, que da
+# lo mismo que calcularlos con las muestras originales.
 # (s.ts - s.ts % :tramo) es el comienzo del tramo al que pertenece la muestra.
+# LEFT JOIN: las muestras sin datos de sensores también cuentan.
 TRAMOS = """
     SELECT
         s.ts - s.ts % :tramo AS inicio,
         COUNT(s.ts)          AS muestras,
 
-        SUM(s.cpu_pct)       AS cpu_suma,
-        MAX(s.cpu_pct)       AS cpu_max,
-        MIN(s.cpu_pct)       AS cpu_min,
+        COUNT(s.cpu_pct) AS cpu_n, SUM(s.cpu_pct) AS cpu_suma,
+        MAX(s.cpu_pct) AS cpu_max, MIN(s.cpu_pct) AS cpu_min,
 
-        SUM(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_suma,
-        MAX(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_max,
-        MIN(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_min,
+        COUNT(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_n, SUM(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_suma,
+        MAX(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_max, MIN(100.0 * s.ram_usada_bytes / s.ram_total_bytes) AS ram_min,
+
+        COUNT(x.gpu_pct) AS gpu_n, SUM(x.gpu_pct) AS gpu_suma,
+        MAX(x.gpu_pct) AS gpu_max, MIN(x.gpu_pct) AS gpu_min,
+
+        COUNT(x.gpu_ram_pct) AS gpu_ram_n, SUM(x.gpu_ram_pct) AS gpu_ram_suma,
+        MAX(x.gpu_ram_pct) AS gpu_ram_max, MIN(x.gpu_ram_pct) AS gpu_ram_min,
+
+        COUNT(x.temp_gpu) AS temp_gpu_n, SUM(x.temp_gpu) AS temp_gpu_suma,
+        MAX(x.temp_gpu) AS temp_gpu_max, MIN(x.temp_gpu) AS temp_gpu_min,
+
+        COUNT(x.temp_cpu) AS temp_cpu_n, SUM(x.temp_cpu) AS temp_cpu_suma,
+        MAX(x.temp_cpu) AS temp_cpu_max, MIN(x.temp_cpu) AS temp_cpu_min,
 
         SUM(n.segundos)        AS segundos,
         SUM(n.bajada_bytes)    AS bajada_bytes,
@@ -49,6 +66,7 @@ TRAMOS = """
         SUM(n.escritura_bytes) AS escritura_bytes
     FROM samples_system AS s
     JOIN samples_net_disk AS n ON n.ts = s.ts
+    LEFT JOIN samples_sensors AS x ON x.ts = s.ts
     WHERE s.ts >= :desde AND s.ts < :hasta
     GROUP BY inicio
     ORDER BY inicio
@@ -56,7 +74,7 @@ TRAMOS = """
 
 # Ocupación del disco y swap al final del intervalo.
 ULTIMA_OCUPACION = """
-    SELECT disco_usado_bytes, disco_total_bytes, swap_usada_bytes, swap_total_bytes
+    SELECT disco_usado_bytes, disco_total_bytes, swap_usada_bytes, swap_total_bytes, ram_total_bytes
     FROM samples_system
     WHERE ts >= :desde AND ts < :hasta
     ORDER BY ts DESC
@@ -70,14 +88,18 @@ DATOS_DISPONIBLES = """
 
 EQUIPO = "SELECT nombre, sistema, procesador, nucleos, ram_bytes FROM equipo WHERE id = 1"
 
-# samples_net_disk se limpia sola gracias a ON DELETE CASCADE.
+# samples_net_disk y samples_sensors se limpian solas gracias a ON DELETE CASCADE.
 BORRAR_ANTIGUAS = "DELETE FROM samples_system WHERE ts < :limite"
 
 
+SIN_SENSORES = {"gpu_pct": None, "gpu_ram_pct": None, "temp_gpu": None, "temp_cpu": None}
+
+
 def guardar_muestra(conexion, muestra):
-    """Guarda las dos mitades de una muestra en la misma transacción."""
+    """Guarda todas las partes de una muestra en la misma transacción."""
     conexion.execute(INSERTAR_SISTEMA, muestra)
     conexion.execute(INSERTAR_RED_DISCO, muestra)
+    conexion.execute(INSERTAR_SENSORES, {**SIN_SENSORES, **muestra})
 
 
 def guardar_equipo(conexion, equipo):

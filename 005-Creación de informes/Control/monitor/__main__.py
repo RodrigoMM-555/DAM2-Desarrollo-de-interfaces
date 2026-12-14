@@ -8,6 +8,7 @@ import argparse
 
 from monitor import config
 from monitor.api.servidor import crear_app
+from monitor.collector.recolector import Recolector
 
 
 def main():
@@ -19,8 +20,11 @@ def main():
     if opciones.demo:
         # Se generan en cada arranque para que los datos terminen «ahora».
         from demo.generar_datos import generar
+        from demo.simulador import FuenteSimulada
         generar(config.BD_DEMO)
-        app = crear_app(config.BD_DEMO, origen="demo")
+        recolector = Recolector(config.BD_DEMO, config.BLOQUEO_DEMO, FuenteSimulada)
+        recolector.iniciar()  # la demostración sigue «grabando» datos simulados
+        app = crear_app(config.BD_DEMO, "demo", recolector, crear_fuente=FuenteSimulada)
     else:
         app = crear_app(config.BD_REAL)
 

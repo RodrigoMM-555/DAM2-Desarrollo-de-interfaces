@@ -10,46 +10,57 @@ import time
 
 from monitor import config
 from monitor.collector.bloqueo import Bloqueo, hay_otro_grabando
-from monitor.collector.lectura import Lector, leer_equipo
-from monitor.db import consultas
+from monitor.collector.lectura import FuenteReal
+from monitor.collector.procesos import elegir_principales
+from monitor.db import consultas, consultas_procesos
 from monitor.db.conexion import abrir, crear_esquema
 
 registro = logging.getLogger(__name__)
 SEGUNDOS_ENTRE_LIMPIEZAS = 3600
 
 
-def grabar(ruta_bd, parar, intervalo=config.SEGUNDOS_ENTRE_MUESTRAS):
+def grabar(ruta_bd, parar, crear_fuente=FuenteReal, intervalo=config.SEGUNDOS_ENTRE_MUESTRAS):
     """Toma una muestra cada `intervalo` segundos hasta que se active `parar`.
 
     `parar` es un threading.Event: su wait() espera y, además, se entera al
     momento de que hay que terminar (con time.sleep habría que esperar).
     """
     crear_esquema(ruta_bd)
+    fuente = crear_fuente()
     with abrir(ruta_bd) as conexion:
-        consultas.guardar_equipo(conexion, leer_equipo())
+        consultas.guardar_equipo(conexion, fuente.leer_equipo())
 
-    lector = Lector()
-    proxima_limpieza = 0
+    proxima_limpieza = proximos_procesos = 0
     while not parar.wait(intervalo):
         try:
-            muestra = lector.leer()
+            muestra = fuente.leer()
             with abrir(ruta_bd) as conexion:
                 consultas.guardar_muestra(conexion, muestra)
-                if time.time() >= proxima_limpieza:
-                    limite = muestra["ts"] - config.DIAS_RETENCION * 86400
-                    consultas.borrar_anteriores_a(conexion, limite)
-                    proxima_limpieza = time.time() + SEGUNDOS_ENTRE_LIMPIEZAS
+                if muestra["ts"] >= proximos_procesos:
+                    procesos = elegir_principales(fuente.leer_procesos())
+                    consultas_procesos.guardar(conexion, muestra["ts"], procesos)
+                    proximos_procesos = muestra["ts"] + config.SEGUNDOS_ENTRE_PROCESOS
+                if muestra["ts"] >= proxima_limpieza:
+                    limpiar(conexion, muestra["ts"])
+                    proxima_limpieza = muestra["ts"] + SEGUNDOS_ENTRE_LIMPIEZAS
         except Exception:
             # Un fallo puntual (disco lleno, sensor ocupado) no detiene el registro.
             registro.exception("No se ha podido guardar una muestra")
 
 
+def limpiar(conexion, ahora):
+    """Borra lo que supera los días de retención."""
+    consultas.borrar_anteriores_a(conexion, ahora - config.DIAS_RETENCION * 86400)
+    consultas_procesos.borrar_anteriores_a(conexion, ahora - config.DIAS_RETENCION_PROCESOS * 86400)
+
+
 class Recolector:
     """Controla el hilo de grabación que vive dentro del servidor."""
 
-    def __init__(self, ruta_bd, ruta_bloqueo=config.FICHERO_BLOQUEO):
+    def __init__(self, ruta_bd, ruta_bloqueo=config.FICHERO_BLOQUEO, crear_fuente=FuenteReal):
         self._ruta_bd = ruta_bd
         self._ruta_bloqueo = ruta_bloqueo
+        self._crear_fuente = crear_fuente
         self._bloqueo = Bloqueo(ruta_bloqueo)
         self._cerrojo = threading.Lock()  # evita dos «iniciar» simultáneos
         self._parar = threading.Event()
@@ -68,7 +79,7 @@ class Recolector:
                 return False
             self._parar.clear()
             self._hilo = threading.Thread(
-                target=grabar, args=(self._ruta_bd, self._parar), daemon=True
+                target=grabar, args=(self._ruta_bd, self._parar, self._crear_fuente), daemon=True
             )
             self._hilo.start()
             return True

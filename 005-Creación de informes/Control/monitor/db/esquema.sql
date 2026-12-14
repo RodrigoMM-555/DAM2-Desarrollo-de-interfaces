@@ -24,6 +24,26 @@ CREATE TABLE IF NOT EXISTS samples_net_disk (
     escritura_bytes INTEGER NOT NULL
 );
 
+-- GPU y temperaturas. NULL significa «no hay sensor o no se ha podido leer».
+CREATE TABLE IF NOT EXISTS samples_sensors (
+    ts          INTEGER PRIMARY KEY REFERENCES samples_system(ts) ON DELETE CASCADE,
+    gpu_pct     REAL,
+    gpu_ram_pct REAL,
+    temp_gpu    REAL,                        -- grados Celsius
+    temp_cpu    REAL
+);
+
+-- Procesos con más uso en cada toma, sumados por nombre (un navegador son decenas).
+CREATE TABLE IF NOT EXISTS samples_process (
+    ts         INTEGER NOT NULL,
+    nombre     TEXT    NOT NULL,
+    instancias INTEGER NOT NULL,             -- procesos con ese nombre
+    cpu_pct    REAL    NOT NULL,             -- sobre el total del equipo: 100 = todos los núcleos
+    ram_bytes  INTEGER NOT NULL,             -- memoria propia, sin la compartida
+    PRIMARY KEY (ts, nombre)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS samples_process_nombre ON samples_process (nombre, ts);
+
 -- Una sola fila con los datos del equipo, para la cabecera del informe.
 CREATE TABLE IF NOT EXISTS equipo (
     id           INTEGER PRIMARY KEY CHECK (id = 1),

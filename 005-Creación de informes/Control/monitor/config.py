@@ -10,6 +10,7 @@ CARPETA_DATOS = RAIZ / "data"
 BD_REAL = CARPETA_DATOS / "monitor.db"
 BD_DEMO = CARPETA_DATOS / "demo.db"
 FICHERO_BLOQUEO = CARPETA_DATOS / "recolector.lock"
+BLOQUEO_DEMO = CARPETA_DATOS / "demo.lock"
 
 # El servidor solo escucha en la propia máquina.
 HOST = "127.0.0.1"
@@ -17,7 +18,14 @@ PUERTO = 8765
 
 # Recolector
 SEGUNDOS_ENTRE_MUESTRAS = 2
-DIAS_RETENCION = 30  # las muestras más antiguas se borran
+SEGUNDOS_ENTRE_PROCESOS = 5
+MAX_PROCESOS = 15           # se guardan los 15 que más CPU usan y los 15 que más RAM
+DIAS_RETENCION = 30         # las muestras más antiguas se borran
+DIAS_RETENCION_PROCESOS = 7  # los procesos ocupan mucho más: se guardan menos días
+SEGUNDOS_REPOSO_GPU = 30    # pausa entre lecturas cuando la GPU no trabaja
+
+# Vista en vivo
+MINUTOS_EN_VIVO = 5
 
 # Las fechas se guardan en UTC y solo se convierten a esta zona al agrupar
 # por día y al mostrarlas.

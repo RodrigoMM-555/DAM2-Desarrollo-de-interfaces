@@ -8,6 +8,9 @@ from pathlib import Path
 
 import psutil
 
+from monitor.collector.procesos import LectorProcesos
+from monitor.collector.sensores import LectorGpu, leer_temperatura_cpu
+
 
 def _es_fisico(carpeta, nombre):
     """En Linux, los dispositivos reales tienen una entrada 'device' en /sys.
@@ -47,10 +50,17 @@ def diferencia(antes, ahora):
     return {clave: max(0, ahora[clave] - antes[clave]) for clave in ahora}
 
 
-class Lector:
-    """Recuerda la lectura anterior para poder calcular diferencias."""
+class FuenteReal:
+    """Lee el equipo. Recuerda la lectura anterior para poder calcular diferencias.
+
+    La demostración usa otra clase con estos mismos métodos (demo/simulador.py),
+    así que el resto de la aplicación no sabe si los datos son reales o simulados.
+    """
 
     def __init__(self):
+        self._gpu = LectorGpu()
+        self._procesos = LectorProcesos()
+        psutil.cpu_percent(percpu=True)
         psutil.cpu_percent()  # la primera llamada siempre devuelve 0: se descarta
         self._contadores = leer_contadores()
         self._instante = time.time()
@@ -75,10 +85,22 @@ class Lector:
             "disco_total_bytes": disco.total,
             "segundos": max(0.001, ahora - self._instante),
             **diferencia(self._contadores, contadores),
+            **self._gpu.leer(),
+            "temp_cpu": leer_temperatura_cpu(),
         }
         self._contadores = contadores
         self._instante = ahora
         return muestra
+
+    def leer_procesos(self):
+        return self._procesos.leer()
+
+    def leer_nucleos(self):
+        """Uso de cada núcleo desde la última vez que se preguntó."""
+        return psutil.cpu_percent(percpu=True)
+
+    def leer_equipo(self):
+        return leer_equipo()
 
 
 def _nombre_procesador():
