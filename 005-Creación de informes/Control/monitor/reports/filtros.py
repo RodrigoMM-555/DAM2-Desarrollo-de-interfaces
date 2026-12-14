@@ -1,8 +1,11 @@
 """Validación de los parámetros que elige el usuario."""
 
+from dataclasses import dataclass
 from datetime import datetime
 
 from monitor import config
+from monitor.db import consultas_disco
+from monitor.reports.catalogo import SECCIONES, necesita
 
 TRAMOS_PERMITIDOS = (60, 300, 900, 3600)  # todos caben un número exacto de veces en 1 h
 
@@ -16,6 +19,18 @@ class ErrorFiltro(ValueError):
     def __init__(self, codigo):
         super().__init__(codigo)
         self.codigo = codigo
+
+
+@dataclass
+class Filtros:
+    """Parámetros del informe, ya comprobados."""
+
+    secciones: list
+    desde: int | None = None
+    hasta: int | None = None
+    tramo: int | None = None
+    escaneo: dict | None = None   # escaneo que se muestra
+    anterior: dict | None = None  # escaneo con el que se compara
 
 
 def a_epoch(texto, zona=config.ZONA):
@@ -49,8 +64,61 @@ def elegir_tramo(desde, hasta, pedido="auto"):
     return tramo
 
 
-def validar(desde_texto, hasta_texto, tramo_texto="auto"):
+def validar_intervalo(desde_texto, hasta_texto, tramo_texto="auto"):
     desde, hasta = a_epoch(desde_texto), a_epoch(hasta_texto)
     if desde >= hasta:
         raise ErrorFiltro("intervalo_invertido")
     return desde, hasta, elegir_tramo(desde, hasta, tramo_texto)
+
+
+def validar_secciones(texto):
+    """'cpu,portada' → ['portada', 'cpu'], siempre en el orden del catálogo."""
+    pedidas = {s for s in (texto or "").split(",") if s}
+    if pedidas - set(SECCIONES):
+        raise ErrorFiltro("seccion_no_valida")
+    if not pedidas - {"portada"}:
+        raise ErrorFiltro("sin_secciones")
+    return [s for s in SECCIONES if s in pedidas]
+
+
+def elegir_escaneos(escaneos, pedido=None, comparar=None):
+    """Devuelve (escaneo, anterior). Sin indicar nada, los dos más recientes.
+
+    `escaneos` llega ordenado del más nuevo al más antiguo. Solo se comparan
+    escaneos de la misma carpeta, y siempre del antiguo al nuevo.
+    """
+    escaneo = _buscar(escaneos, pedido) if pedido else next(iter(escaneos), None)
+    if not escaneo:
+        return None, None
+    if comparar:
+        otro = _buscar(escaneos, comparar)
+        if otro["raiz"] != escaneo["raiz"] or otro["id"] == escaneo["id"]:
+            raise ErrorFiltro("escaneos_distintos")
+        nuevo, antiguo = sorted((escaneo, otro), key=escaneos.index)
+        return nuevo, antiguo
+    anteriores = escaneos[escaneos.index(escaneo) + 1:]
+    return escaneo, next((e for e in anteriores if e["raiz"] == escaneo["raiz"]), None)
+
+
+def _buscar(escaneos, identificador):
+    for escaneo in escaneos:
+        if str(escaneo["id"]) == str(identificador):
+            return escaneo
+    raise ErrorFiltro("escaneo_no_encontrado")
+
+
+def validar(conexion, parametros):
+    """Convierte los parámetros de la URL en Filtros. Solo mira los que se van a usar."""
+    filtros = Filtros(validar_secciones(parametros.get("secciones")))
+    if necesita(filtros.secciones, "intervalo"):
+        filtros.desde, filtros.hasta, filtros.tramo = validar_intervalo(
+            parametros.get("desde"), parametros.get("hasta"), parametros.get("tramo")
+        )
+    comparar = necesita(filtros.secciones, "comparacion")
+    if comparar or necesita(filtros.secciones, "escaneo"):
+        filtros.escaneo, filtros.anterior = elegir_escaneos(
+            consultas_disco.leer_escaneos(conexion),
+            parametros.get("escaneo"),
+            parametros.get("comparar") if comparar else None,
+        )
+    return filtros

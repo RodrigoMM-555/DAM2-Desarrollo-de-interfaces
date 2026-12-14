@@ -1,5 +1,12 @@
 """Construye el modelo del informe: un diccionario (JSON) organizado por bandas.
 
+    title, pageHeader, pageFooter   → una vez por informe
+    secciones                       → las que ha marcado el usuario; cada una lleva
+                                      datos, gráficos y tablas
+    tabla                           → columnHeader, grupos (groupHeader, detail,
+                                      groupFooter) y summary
+    noData                          → en lugar de las secciones si no hay nada
+
 Aquí se hacen TODOS los cálculos. Los renderizadores (PDF y, más adelante, Excel,
 CSV…) solo dan formato a este modelo, así que todos muestran las mismas cifras.
 
@@ -12,113 +19,60 @@ import time
 
 from monitor import config
 from monitor.db import consultas
-from monitor.reports.calculos import PORCENTAJES, acumular, agrupar
-
-# Columnas del detalle: clave del dato y tipo, que decide cómo se formatea.
-COLUMNAS = (
-    ("numero", "entero"),
-    ("inicio", "hora"),
-    ("muestras", "entero"),
-    ("cpu_media", "porcentaje"),
-    ("cpu_max", "porcentaje"),
-    ("ram_media", "porcentaje"),
-    ("ram_max", "porcentaje"),
-    ("bajada_bytes", "megabytes"),
-    ("subida_bytes", "megabytes"),
-    ("lectura_bytes", "megabytes"),
-    ("escritura_bytes", "megabytes"),
-)
+from monitor.reports import secciones_carpetas, secciones_tiempo
+from monitor.reports.catalogo import SECCIONES, plantilla_de
 
 
-def construir(conexion, desde, hasta, tramo, origen="real", ahora=None):
-    """Modelo del informe «Resumen de sesión» para el intervalo [desde, hasta)."""
-    agrupacion = "dia" if tramo == 3600 else "hora"
+def construir(conexion, filtros, origen="real", ahora=None):
+    """Modelo del informe con las secciones y los filtros elegidos."""
+    tramos, ocupacion = [], None
+    if filtros.desde is not None:
+        tramos = consultas.leer_tramos(conexion, filtros.desde, filtros.hasta, filtros.tramo)
+        ocupacion = consultas.leer_ocupacion(conexion, filtros.desde, filtros.hasta)
+    agrupacion = "dia" if filtros.tramo == 3600 else "hora"
+
+    def construir_seccion(clave):
+        necesita = SECCIONES[clave]
+        if necesita == "intervalo":
+            if not tramos:
+                return _sin_datos(clave, "sin_muestras")
+            return secciones_tiempo.construir(clave, tramos, agrupacion, ocupacion)
+        if necesita is None:  # la portada solo usa pageHeader
+            return {"clave": clave, "datos": [], "tablas": [], "graficos": []}
+        if not filtros.escaneo:
+            return _sin_datos(clave, "sin_escaneos")
+        if clave == "almacenamiento":
+            return secciones_carpetas.almacenamiento(conexion, filtros.escaneo)
+        if not filtros.anterior:
+            return _sin_datos(clave, "sin_comparacion")
+        return secciones_carpetas.evolucion(conexion, filtros.escaneo, filtros.anterior)
+
+    secciones = [construir_seccion(clave) for clave in filtros.secciones]
     modelo = {
-        "tipo": "sesion",
-        "title": {"origen": origen},
+        "title": {"plantilla": plantilla_de(filtros.secciones), "origen": origen},
         "pageHeader": {
             "equipo": consultas.leer_equipo(conexion),
-            "desde": desde,
-            "hasta": hasta,
-            "tramo": tramo,
-            "agrupacion": agrupacion,
+            "desde": filtros.desde,
+            "hasta": filtros.hasta,
+            "tramo": filtros.tramo,
+            "escaneo": filtros.escaneo,
             "zona": config.NOMBRE_ZONA,
         },
         "pageFooter": {"generado": int(ahora or time.time())},
     }
 
-    tramos = consultas.leer_tramos(conexion, desde, hasta, tramo)
-    if not tramos:
-        # Banda noData: no hay detalle ni totales, solo qué datos sí existen.
-        return {**modelo, "noData": {"disponibles": consultas.leer_disponibles(conexion)}}
+    motivos = [s.get("noData") for s in secciones if s["clave"] != "portada"]
+    if all(motivos):
+        # Banda noData: ninguna sección tiene datos, así que no hay informe.
+        return {**modelo, "noData": {
+            "motivo": motivos[0], "disponibles": consultas.leer_disponibles(conexion)}}
 
-    return {
-        **modelo,
-        "columnHeader": [{"clave": clave, "tipo": tipo} for clave, tipo in COLUMNAS],
-        "grupos": _construir_grupos(tramos, agrupacion),
-        "graficos": _construir_graficos(tramos),
-        "summary": _construir_resumen(tramos, consultas.leer_ocupacion(conexion, desde, hasta)),
-    }
+    cifras = secciones_tiempo.cifras(tramos) if tramos else []
+    if filtros.escaneo:
+        cifras += secciones_carpetas.cifras(filtros.escaneo, filtros.anterior)
+    return {**modelo, "secciones": secciones, "cifras": cifras}
 
 
-def _construir_grupos(tramos, agrupacion):
-    """Bandas groupHeader, detail y groupFooter de cada grupo."""
-    grupos = []
-    numero = 0  # REPORT_COUNT: no se reinicia al cambiar de grupo
-    for filas in agrupar(tramos, agrupacion, config.ZONA):
-        detalle = []
-        for fila in filas:
-            numero += 1
-            detalle.append({"numero": numero, "inicio": fila["inicio"], **acumular([fila]).resultado()})
-        grupos.append({
-            "groupHeader": {"inicio": filas[0]["inicio"]},
-            "detail": detalle,
-            "groupFooter": acumular(filas).resultado(),
-        })
-    return grupos
-
-
-def _construir_resumen(tramos, ocupacion):
-    """Banda summary: total general, picos y ocupación final del disco."""
-    total = acumular(tramos)
-    resultado = total.resultado()
-    return {
-        "total": resultado,
-        "niveles": [
-            {
-                "clave": m,
-                "media": resultado[f"{m}_media"],
-                "max": resultado[f"{m}_max"],
-                "min": resultado[f"{m}_min"],
-                "inicio_pico": total.inicio_pico[m],
-            }
-            for m in PORCENTAJES
-        ],
-        "segundos": total.segundos,
-        "ocupacion": ocupacion,
-    }
-
-
-def _construir_graficos(tramos):
-    """Series de los gráficos, sacadas de los mismos tramos que el detalle."""
-    def serie(clave, valor):
-        return {"clave": clave, "puntos": [[t["inicio"], valor(t)] for t in tramos]}
-
-    return [
-        {
-            "clave": "uso",
-            "tipo": "porcentaje",
-            "series": [
-                serie("cpu", lambda t: t["cpu_suma"] / t["muestras"]),
-                serie("ram", lambda t: t["ram_suma"] / t["muestras"]),
-            ],
-        },
-        {
-            "clave": "red",
-            "tipo": "velocidad",
-            "series": [
-                serie("bajada", lambda t: t["bajada_bytes"] / t["segundos"]),
-                serie("subida", lambda t: t["subida_bytes"] / t["segundos"]),
-            ],
-        },
-    ]
+def _sin_datos(clave, motivo):
+    """Sección marcada pero sin datos: el informe lo dice en su lugar."""
+    return {"clave": clave, "noData": motivo, "datos": [], "tablas": [], "graficos": []}

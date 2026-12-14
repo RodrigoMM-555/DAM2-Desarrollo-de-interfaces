@@ -17,9 +17,9 @@ def main():
     opciones = argumentos.parse_args()
 
     if opciones.demo:
-        if not config.BD_DEMO.exists():
-            from demo.generar_datos import generar
-            generar(config.BD_DEMO)
+        # Se generan en cada arranque para que los datos terminen «ahora».
+        from demo.generar_datos import generar
+        generar(config.BD_DEMO)
         app = crear_app(config.BD_DEMO, origen="demo")
     else:
         app = crear_app(config.BD_REAL)

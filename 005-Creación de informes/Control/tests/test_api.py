@@ -13,7 +13,7 @@ from monitor.db import consultas
 from monitor.db.conexion import abrir
 from tests.test_informe import ConBaseTemporal, instante, muestra
 
-INTERVALO = {"desde": "2026-12-14T10:00", "hasta": "2026-12-14T11:00"}
+INTERVALO = {"secciones": "detalle", "desde": "2026-12-14T10:00", "hasta": "2026-12-14T11:00"}
 
 
 class PruebasApi(ConBaseTemporal):
@@ -29,14 +29,14 @@ class PruebasApi(ConBaseTemporal):
 
     def test_informe_con_y_sin_datos(self):
         self.guardar(muestra(instante("2026-12-14T10:00")))
-        con = self.cliente.get("/api/informes/sesion", query_string=INTERVALO).get_json()
-        self.assertEqual(con["summary"]["total"]["muestras"], 1)
-        sin = self.cliente.get("/api/informes/sesion", query_string={
-            "desde": "2020-01-01T10:00", "hasta": "2020-01-01T11:00"}).get_json()
+        con = self.cliente.get("/api/informes", query_string=INTERVALO).get_json()
+        self.assertEqual(con["secciones"][0]["tablas"][0]["summary"]["muestras"], 1)
+        sin = self.cliente.get("/api/informes", query_string={
+            "secciones": "detalle", "desde": "2020-01-01T10:00", "hasta": "2020-01-01T11:00"}).get_json()
         self.assertIn("noData", sin)
 
     def test_filtro_malicioso_se_rechaza(self):
-        respuesta = self.cliente.get("/api/informes/sesion", query_string={
+        respuesta = self.cliente.get("/api/informes", query_string={
             **INTERVALO, "desde": "'; DROP TABLE samples_system; --"})
         self.assertEqual((respuesta.status_code, respuesta.get_json()), (400, {"error": "fecha_no_valida"}))
 

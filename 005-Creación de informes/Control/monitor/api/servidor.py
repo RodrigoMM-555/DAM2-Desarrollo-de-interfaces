@@ -1,17 +1,21 @@
 """Servidor local: sirve la interfaz y la API JSON."""
 
+import os
+
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from monitor import config
 from monitor.collector.recolector import Recolector
-from monitor.db import consultas
+from monitor.db import consultas, consultas_disco
 from monitor.db.conexion import abrir, crear_esquema
-from monitor.reports import modelo
-from monitor.reports.filtros import ErrorFiltro, validar
+from monitor.reports import modelo, secciones_carpetas
+from monitor.reports.catalogo import PLANTILLAS, SECCIONES
+from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, validar
+from monitor.storage_scan.escaner import ErrorEscaneo, Escaner
 
 
-def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None):
+def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=None):
     """Crea la aplicación. Los tests le pasan su propia base de datos."""
     app = Flask(__name__, static_folder=str(config.RAIZ / "static"), static_url_path="")
     # Solo se responde si la dirección es la local. Evita que una web externa
@@ -19,6 +23,7 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None):
     app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
     crear_esquema(ruta_bd)
     recolector = recolector or Recolector(ruta_bd)
+    escaner = escaner or Escaner(ruta_bd)
 
     @app.get("/")
     def inicio():
@@ -52,15 +57,63 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None):
             return jsonify(error="no_encontrado"), 404
         return jsonify(recolector=recolector.estado())
 
-    @app.get("/api/informes/sesion")
-    def informe_sesion():
-        desde, hasta, tramo = validar(
-            request.args.get("desde"), request.args.get("hasta"), request.args.get("tramo")
-        )
+    # ---------- Almacenamiento ----------
+
+    @app.get("/api/escaneos")
+    def listar_escaneos():
         with abrir(ruta_bd) as conexion:
-            return jsonify(modelo.construir(conexion, desde, hasta, tramo, origen))
+            escaneos = consultas_disco.leer_escaneos(conexion)
+        # En la demostración no se enseña la carpeta real del usuario.
+        sugerida = "/home/demo" if origen == "demo" else os.path.expanduser("~")
+        return jsonify(escaneos=escaneos, progreso=escaner.estado(), sugerida=sugerida)
+
+    @app.post("/api/escaneos/<accion>")
+    def controlar_escaneo(accion):
+        if request.headers.get("X-Monitor") != "1":
+            return jsonify(error="no_permitido"), 403
+        if origen == "demo":
+            return jsonify(error="escaneo_en_demo"), 409
+        if accion == "iniciar":
+            escaner.iniciar(request.form.get("carpeta"))
+        elif accion == "cancelar":
+            escaner.cancelar()
+        else:
+            return jsonify(error="no_encontrado"), 404
+        return jsonify(progreso=escaner.estado())
+
+    @app.get("/api/carpetas")
+    def explorar_carpeta():
+        with abrir(ruta_bd) as conexion:
+            escaneo, anterior = elegir_escaneos(
+                consultas_disco.leer_escaneos(conexion),
+                request.args.get("escaneo"), request.args.get("comparar"),
+            )
+            contenido = escaneo and secciones_carpetas.explorar(
+                conexion, escaneo, anterior if request.args.get("comparar") else None,
+                request.args.get("ruta", ""),
+            )
+        if not contenido:
+            return jsonify(error="carpeta_no_guardada"), 404
+        return jsonify(contenido)
+
+    # ---------- Informes ----------
+
+    @app.get("/api/plantillas")
+    def plantillas():
+        # En listas y no en diccionarios: jsonify ordena las claves y el orden importa.
+        return jsonify(
+            secciones=[{"clave": c, "necesita": n} for c, n in SECCIONES.items()],
+            plantillas=[{"clave": c, "secciones": s} for c, s in PLANTILLAS.items()],
+        )
+
+    @app.get("/api/informes")
+    def informe():
+        with abrir(ruta_bd) as conexion:
+            filtros = validar(conexion, request.args)
+            return jsonify(modelo.construir(conexion, filtros, origen))
 
     @app.errorhandler(ErrorFiltro)
+    @app.errorhandler(ErrorEscaneo)
     def filtro_no_valido(error):
         return jsonify(error=error.codigo), 400
 
