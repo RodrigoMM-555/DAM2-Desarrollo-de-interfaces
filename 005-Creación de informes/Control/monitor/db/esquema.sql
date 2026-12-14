@@ -78,3 +78,35 @@ CREATE TABLE IF NOT EXISTS storage_nodes (
     PRIMARY KEY (escaneo_id, ruta)
 );
 CREATE INDEX IF NOT EXISTS storage_nodes_padre ON storage_nodes (escaneo_id, padre);
+
+-- Marca: un rato con nombre («Compilar el proyecto») para filtrar después por él.
+CREATE TABLE IF NOT EXISTS marks (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre  TEXT    NOT NULL,
+    inicio  INTEGER NOT NULL,
+    fin     INTEGER                          -- NULL mientras está abierta
+);
+-- La propia base impide que haya dos marcas abiertas a la vez.
+CREATE UNIQUE INDEX IF NOT EXISTS marks_una_abierta ON marks ((fin IS NULL)) WHERE fin IS NULL;
+
+-- Objetivo: un límite que se vigila («RAM > 85 %») o un proceso que se sigue.
+-- AUTOINCREMENT: el número de un objetivo borrado no se vuelve a usar.
+CREATE TABLE IF NOT EXISTS goals (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    metrica TEXT    NOT NULL CHECK (metrica IN ('cpu', 'ram', 'gpu', 'temp_cpu', 'proceso')),
+    proceso TEXT,                            -- solo si metrica = 'proceso'
+    limite  REAL,                            -- NULL: se sigue el proceso sin límite
+    creado  INTEGER NOT NULL,
+    CHECK ((metrica = 'proceso') = (proceso IS NOT NULL)),
+    CHECK (limite IS NOT NULL OR metrica = 'proceso')
+);
+
+-- Cada vez que se supera un límite. Intervalo semiabierto: [inicio, fin).
+CREATE TABLE IF NOT EXISTS goal_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    objetivo_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    inicio      INTEGER NOT NULL,
+    fin         INTEGER NOT NULL,
+    maximo      REAL    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS goal_events_inicio ON goal_events (inicio);

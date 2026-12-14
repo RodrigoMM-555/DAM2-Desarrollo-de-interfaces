@@ -61,6 +61,18 @@ export function aplicarPlantilla(clave) {
   mostrarFiltrosNecesarios();
 }
 
+/** Otras pantallas abren un informe ya preparado: filtros = { marca: "3" }, por ejemplo. */
+export function abrirInforme(plantilla, filtrosPuestos) {
+  aplicarPlantilla(plantilla);
+  ponerIntervalo(formulario, 24); // si los filtros traen una marca, manda la marca
+  for (const [nombre, valor] of Object.entries(filtrosPuestos)) {
+    formulario[nombre].value = valor;
+    formulario[nombre].dispatchEvent(new Event("change")); // actualiza lo que depende de él
+  }
+  location.hash = "#/informe";
+  formulario.requestSubmit();
+}
+
 /** Al tocar una casilla, el desplegable pasa a la plantilla que coincida, si la hay. */
 function reconocerPlantilla() {
   const actuales = marcadas().join();
@@ -74,7 +86,8 @@ function mostrarFiltrosNecesarios() {
   const elegidas = marcadas();
   const necesarios = new Set(
     catalogo.secciones.filter((s) => elegidas.includes(s.clave)).map((s) => s.necesita));
-  $("filtro-intervalo").hidden = !necesarios.has("intervalo");
+  $("filtro-intervalo").hidden = !necesarios.has("intervalo") && !necesarios.has("proceso");
+  $("filtro-proceso").hidden = !necesarios.has("proceso");
   $("filtro-escaneo").hidden = !necesarios.has("escaneo") && !necesarios.has("comparacion");
   $("campo-comparar").hidden = !necesarios.has("comparacion");
 }
@@ -105,10 +118,11 @@ export function mostrarDisponibles() {
 }
 
 function leerFiltros() {
-  const { desde, hasta, tramo, escaneo, comparar } = formulario;
+  const { desde, hasta, tramo, marca, proceso, escaneo, comparar } = formulario;
   return {
     secciones: marcadas().join(),
     desde: desde.value, hasta: hasta.value, tramo: tramo.value,
+    marca: marca.value, proceso: proceso.value,
     escaneo: escaneo.value, comparar: comparar.value,
   };
 }
@@ -170,7 +184,7 @@ function mostrarSinDatos({ pageHeader, noData }) {
     ? t("sinDatos.disponibles", { primera: formato.fechaHora(primera), ultima: formato.fechaHora(ultima) })
     : t("sinDatos.ninguno");
   $("usar-disponibles").hidden = !faltanMuestras || !muestras;
-  $("ir-almacenamiento").hidden = faltanMuestras;
+  $("ir-almacenamiento").hidden = !noData.motivo.includes("escaneo") && noData.motivo !== "sin_comparacion";
   mostrarPanel("sinDatos");
   avisar($("sin-datos-titulo").textContent);
 }

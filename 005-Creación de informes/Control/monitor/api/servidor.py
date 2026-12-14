@@ -8,13 +8,14 @@ from werkzeug.exceptions import HTTPException
 
 from monitor import config
 from monitor.api.en_directo import EnDirecto
+from monitor.api.rutas_objetivos import crear_rutas
 from monitor.collector.lectura import FuenteReal
 from monitor.collector.recolector import Recolector
 from monitor.db import consultas, consultas_disco
 from monitor.db.conexion import abrir, crear_esquema
 from monitor.reports import modelo, panel, secciones_carpetas
 from monitor.reports.catalogo import PLANTILLAS, SECCIONES
-from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, validar, validar_intervalo
+from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, leer_intervalo, validar
 from monitor.storage_scan.escaner import ErrorEscaneo, Escaner
 
 
@@ -30,6 +31,15 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
     escaner = escaner or Escaner(ruta_bd)
     # La tabla en vivo usa su propia fuente: así funciona aunque no se esté grabando.
     en_directo = EnDirecto(crear_fuente)
+
+    app.register_blueprint(crear_rutas(ruta_bd))
+
+    @app.before_request
+    def exigir_cabecera_propia():
+        # Otra web puede enviar formularios a esta dirección, pero no puede añadir
+        # una cabecera propia: exigirla garantiza que la orden sale de la interfaz.
+        if request.method == "POST" and request.headers.get("X-Monitor") != "1":
+            return jsonify(error="no_permitido"), 403
 
     @app.get("/")
     def inicio():
@@ -48,10 +58,6 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
 
     @app.post("/api/recolector/<accion>")
     def controlar_recolector(accion):
-        # Otra web puede enviar formularios a esta dirección, pero no puede añadir
-        # una cabecera propia: exigirla garantiza que la orden sale de la interfaz.
-        if request.headers.get("X-Monitor") != "1":
-            return jsonify(error="no_permitido"), 403
         if accion == "iniciar":
             if not recolector.iniciar():
                 return jsonify(error="otro_recolector"), 409
@@ -71,9 +77,8 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
 
     @app.get("/api/historico")
     def historico():
-        desde, hasta, tramo = validar_intervalo(
-            request.args.get("desde"), request.args.get("hasta"), request.args.get("tramo"))
         with abrir(ruta_bd) as conexion:
+            _, desde, hasta, tramo = leer_intervalo(conexion, request.args)
             datos = panel.construir(conexion, desde, hasta, tramo, request.args.get("proceso"))
             procesos = panel.procesos_del_intervalo(conexion, desde, hasta)
         return jsonify(**datos, procesos=procesos)
@@ -90,8 +95,6 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
 
     @app.post("/api/escaneos/<accion>")
     def controlar_escaneo(accion):
-        if request.headers.get("X-Monitor") != "1":
-            return jsonify(error="no_permitido"), 403
         if origen == "demo":
             return jsonify(error="escaneo_en_demo"), 409
         if accion == "iniciar":

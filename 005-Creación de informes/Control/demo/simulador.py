@@ -131,15 +131,18 @@ class FuenteSimulada:
     def __init__(self):
         self._fin = int(time.time())
         self._azar = random.Random()
+        self._ultima = self._muestra()
 
     def _muestra(self):
         return simular_muestra(int(time.time()), self._fin, config.SEGUNDOS_ENTRE_MUESTRAS, self._azar)
 
     def leer(self):
-        return self._muestra()
+        self._ultima = self._muestra()
+        return self._ultima
 
     def leer_procesos(self):
-        return simular_procesos(self._muestra(), self._fin, self._azar)
+        # Con la misma muestra que el total, para que las cuentas cuadren.
+        return simular_procesos(self._ultima, self._fin, self._azar)
 
     def leer_nucleos(self):
         cpu = self._muestra()["cpu_pct"]

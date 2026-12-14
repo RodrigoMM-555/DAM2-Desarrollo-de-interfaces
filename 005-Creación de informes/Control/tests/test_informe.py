@@ -151,7 +151,7 @@ class PruebasFiltros(unittest.TestCase):
         self.assertEqual(plantilla_de(["cpu"]), "personalizada")
 
     def test_tramo_automatico(self):
-        self.assertEqual([elegir_tramo(0, h * 3600) for h in (1, 12, 24, 72)], [60, 300, 900, 3600])
+        self.assertEqual([elegir_tramo(0, h * 3600) for h in (1 / 6, 1, 12, 24, 72)], [10, 60, 300, 900, 3600])
 
 
 if __name__ == "__main__":

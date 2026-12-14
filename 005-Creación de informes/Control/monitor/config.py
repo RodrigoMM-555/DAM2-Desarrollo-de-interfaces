@@ -24,6 +24,11 @@ DIAS_RETENCION = 30         # las muestras más antiguas se borran
 DIAS_RETENCION_PROCESOS = 7  # los procesos ocupan mucho más: se guardan menos días
 SEGUNDOS_REPOSO_GPU = 30    # pausa entre lecturas cuando la GPU no trabaja
 
+# Objetivos y marcas
+SEGUNDOS_FIN_EVENTO = 15    # si se vuelve a superar antes, sigue siendo el mismo evento
+MAX_OBJETIVOS = 20
+MAX_LARGO_NOMBRE = 60
+
 # Vista en vivo
 MINUTOS_EN_VIVO = 5
 

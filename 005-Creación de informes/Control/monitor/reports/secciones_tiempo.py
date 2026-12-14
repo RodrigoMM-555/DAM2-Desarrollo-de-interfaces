@@ -7,7 +7,6 @@ from monitor.reports.piezas import lineas, tabla_simple
 # Columna → tipo, que decide cómo se formatea.
 TIPOS = {
     "numero": "entero",
-    "inicio": "hora",
     "muestras": "entero",
     "cpu_media": "porcentaje",
     "cpu_max": "porcentaje",
@@ -87,10 +86,15 @@ def tabla_por_tramos(tramos, columnas, agrupacion):
         })
     return {
         "clave": "tramos",
-        "columnHeader": [{"clave": c, "tipo": TIPOS[c]} for c in claves],
+        "columnHeader": [{"clave": c, "tipo": tipo_hora(tramos) if c == "inicio" else TIPOS[c]} for c in claves],
         "grupos": grupos,
         "summary": _elegir(acumular(tramos).resultado(), agregadas),
     }
+
+
+def tipo_hora(tramos):
+    """Con tramos de menos de un minuto hay que escribir también los segundos."""
+    return "horaSegundos" if any(t["inicio"] % 60 for t in tramos) else "hora"
 
 
 def _elegir(valores, claves):

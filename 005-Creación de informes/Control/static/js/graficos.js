@@ -9,7 +9,7 @@ const LETRA_PANTALLA = 14;
 const ANCHO_ESTRECHO = 420; // en un móvil, la leyenda va debajo
 const LARGO_NOMBRE = 30;
 const LARGO_NOMBRE_ESTRECHO = 16;
-const PASOS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
+const PASOS = [5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
 
 // ---------- Líneas ----------
 
@@ -37,8 +37,9 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
   const { desde, hasta, tramo } = cabecera;
   const variosDias = formato.variosDias(desde, hasta);
   const marcas = marcasDeTiempo(desde, hasta, formato.desfase(desde));
-  const escribirHora = marcas[1]?.value - marcas[0]?.value < 60 ? formato.horaSegundos : formato.hora;
-  const escribirValor = grafico.tipo === "velocidad" ? formato.velocidad : formato.entero;
+  const escribirHora = marcas.some(({ value }) => value % 60) ? formato.horaSegundos : formato.hora;
+  const escribirValor = { velocidad: formato.velocidad, tamano: formato.tamano }[grafico.tipo] ?? formato.entero;
+  const conUnidad = formato[`${grafico.tipo}_unidad`] ?? formato[grafico.tipo];
   // El segundo trazo es discontinuo: se distingue también sin color.
   const estilos = [
     { borderColor: colores.principal, borderDash: [] },
@@ -62,7 +63,7 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
         tooltip: {
           callbacks: {
             title: ([punto]) => `${formato.diaCorto(punto.parsed.x)} ${formato.horaSegundos(punto.parsed.x)}`,
-            label: (punto) => ` ${punto.dataset.label}: ${formato[`${grafico.tipo}_unidad`](punto.parsed.y)}`,
+            label: (punto) => ` ${punto.dataset.label}: ${conUnidad(punto.parsed.y)}`,
           },
         },
         legend: {
@@ -73,7 +74,7 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
       scales: {
         x: {
           type: "linear",
-          min: desde,
+          min: desde - (desde % tramo), // el primer tramo puede empezar antes que el intervalo
           max: hasta,
           afterBuildTicks: (eje) => { eje.ticks = marcas; },
           grid: { display: false },
@@ -186,20 +187,21 @@ export function actualizarEnPantalla(dibujo, grafico, contexto) {
   dibujo.update("none");
 }
 
-/** Imágenes para el informe: { "cpu/cpu": "data:image/png…" } (sección/gráfico). */
+/** Imágenes para el informe: un Map de cada gráfico del modelo a su PNG. */
 export async function dibujarImagenes(modelo, formato, colores) {
-  const imagenes = {};
-  for (const seccion of modelo.secciones) {
-    const ancho = seccion.graficos.length === 1 ? ANCHO.completa : ANCHO.media;
-    for (const grafico of seccion.graficos) {
+  const imagenes = new Map();
+  const contexto = { cabecera: modelo.pageHeader, formato, colores, letra: LETRA_IMAGEN };
+  const dibujarSeccion = async ({ graficos, subinformes = [] }) => {
+    for (const grafico of graficos) {
       const lienzo = document.createElement("canvas");
-      lienzo.width = ancho;
+      lienzo.width = graficos.length === 1 ? ANCHO.completa : ANCHO.media;
       lienzo.height = ALTO;
-      const contexto = { cabecera: modelo.pageHeader, formato, colores, letra: LETRA_IMAGEN };
       const dibujo = await crearGrafico(lienzo, grafico, contexto, { responsive: false, devicePixelRatio: 1 });
-      imagenes[`${seccion.clave}/${grafico.clave}`] = lienzo.toDataURL("image/png");
+      imagenes.set(grafico, lienzo.toDataURL("image/png"));
       dibujo.destroy();
     }
-  }
+    for (const subinforme of subinformes) await dibujarSeccion(subinforme);
+  };
+  for (const seccion of modelo.secciones) await dibujarSeccion(seccion);
   return imagenes;
 }

@@ -7,6 +7,7 @@ import { t } from "../textos.js";
 const ANCHO_A4 = 842; // en horizontal, en puntos
 const MARGEN = 36;
 const SEPARACION = 24;
+const FILAS_JUNTAS = 6;
 
 /** Definición del documento. Es una función pura, así que se puede probar sin navegador. */
 export function crearDefinicion(modelo, { formato, imagenes, colores }) {
@@ -36,10 +37,12 @@ const titulo = (modelo) => t(`plantilla.${modelo.title.plantilla}`);
 
 /** De qué datos habla el informe: el intervalo, el escaneo o los dos. */
 function alcance({ modelo, formato }) {
-  const { desde, hasta, escaneo } = modelo.pageHeader;
+  const { desde, hasta, tramo, marca, escaneo } = modelo.pageHeader;
   const partes = [];
   if (desde !== null) {
-    partes.push(t("informe.intervalo", { desde: formato.fechaHora(desde), hasta: formato.fechaHora(hasta) }));
+    const escribir = tramo < 60 ? formato.fechaHoraSegundos : formato.fechaHora;
+    if (marca) partes.push(t("informe.marca", { nombre: marca }));
+    partes.push(t("informe.intervalo", { desde: escribir(desde), hasta: escribir(hasta) }));
   }
   if (escaneo) partes.push(t("informe.escaneo", { raiz: escaneo.raiz, fecha: formato.fechaHora(escaneo.fin) }));
   return partes.join(" · ");
@@ -97,7 +100,7 @@ function secciones(contexto) {
   return modelo.secciones.flatMap((seccion) => {
     if (seccion.clave === "portada") return portada(contexto);
     // Una sección con tabla larga empieza en página nueva, salvo la primera.
-    const larga = seccion.tablas.some((tabla) => tabla.summary);
+    const larga = seccion.tablas.some((tabla) => tabla.summary) || seccion.subinformes;
     const salto = hayContenido && larga ? { pageBreak: "before", margin: [0, 0, 0, 2] } : {};
     hayContenido = true;
     return pintarSeccion(seccion, salto, contexto);
@@ -122,7 +125,8 @@ function portada({ modelo, formato }) {
 }
 
 function pintarSeccion(seccion, salto, contexto) {
-  const encabezado = { text: t(`seccion.${seccion.clave}`), style: "seccion", ...salto };
+  const nombre = seccion.titulo ? contexto.formato.texto(seccion.titulo) : t(`seccion.${seccion.clave}`);
+  const encabezado = { text: nombre, style: "seccion", ...salto };
   if (seccion.noData) return [encabezado, { text: t(`seccionVacia.${seccion.noData}`), margin: [0, 4, 0, 0] }];
 
   const cortas = seccion.tablas.filter((tabla) => !tabla.summary);
@@ -133,6 +137,9 @@ function pintarSeccion(seccion, salto, contexto) {
     ...(cortas.length ? [enColumnas(cortas.map((tabla) => tablaCorta(tabla, contexto)))] : []),
     ...(seccion.graficos.length ? [graficos(seccion, contexto)] : []),
     ...largas.flatMap((tabla) => tablaPorGrupos(tabla, contexto)),
+    // Subinformes: secciones dentro de una sección, pintadas con esta misma función.
+    ...(seccion.subinformes ?? []).flatMap((parte, i) =>
+      pintarSeccion(parte, i ? { pageBreak: "before" } : {}, contexto)),
   ];
 }
 
@@ -156,7 +163,7 @@ function graficos(seccion, { imagenes }) {
   const width = (ANCHO_A4 - 2 * MARGEN - SEPARACION * (cuantos - 1)) / cuantos;
   return enColumnas(seccion.graficos.map((grafico) => [
     { text: t(`grafico.${grafico.clave}`), style: "apartado" },
-    { image: imagenes[`${seccion.clave}/${grafico.clave}`], width },
+    { image: imagenes.get(grafico), width },
   ]));
 }
 
@@ -208,7 +215,8 @@ function tablaPorGrupos(tabla, contexto) {
 
   // El rótulo del subtotal ocupa las primeras columnas, que no se agregan (N.º, Hora).
   const filaAgregada = (clave, fila, style) => {
-    const rotulo = columnas.findIndex((columna) => columna.clave in fila);
+    const primera = columnas.findIndex((columna) => columna.clave in fila);
+    const rotulo = primera < 0 ? columnas.length : primera; // hay totales que solo cuentan líneas
     return [
       { text: t(clave, { lineas: formato.entero(fila.lineas) }), colSpan: rotulo, style, noWrap: true },
       ...Array(rotulo - 1).fill({}),
@@ -222,6 +230,7 @@ function tablaPorGrupos(tabla, contexto) {
   ];
 
   const construir = (headerRows, body) => ({
+    unbreakable: body.length <= FILAS_JUNTAS, // un grupo corto no se parte entre dos páginas
     fontSize: 8,
     margin: [0, 8, 0, 0],
     table: {

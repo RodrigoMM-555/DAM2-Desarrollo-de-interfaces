@@ -13,14 +13,20 @@ SECCIONES = {
     "red": "intervalo",
     "disco": "intervalo",
     "sensores": "intervalo",
+    "eventos": "intervalo",
     "procesos": "intervalo",
+    "subinformes": "intervalo",
+    "marcas_objetivos": "intervalo",
+    "seguimiento": "proceso",          # además del intervalo
     "detalle": "intervalo",
     "almacenamiento": "escaneo",
-    "evolucion": "comparacion",
+    "evolucion": "comparacion",      # además del escaneo
 }
 
 PLANTILLAS = {
     "sesion": ("portada", "resumen", "procesos", "detalle"),
+    "incidente": ("portada", "resumen", "eventos", "procesos", "subinformes"),
+    "proceso": ("portada", "seguimiento"),
     "metricas": ("portada", "cpu", "ram", "red", "disco", "sensores"),
     "almacenamiento": ("portada", "almacenamiento", "evolucion"),
 }

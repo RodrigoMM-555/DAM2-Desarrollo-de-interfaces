@@ -19,29 +19,42 @@ import time
 
 from monitor import config
 from monitor.db import consultas
-from monitor.reports import secciones_carpetas, secciones_procesos, secciones_tiempo
+from monitor.reports import secciones_carpetas, secciones_objetivos, secciones_procesos, secciones_tiempo
 from monitor.reports.catalogo import SECCIONES, plantilla_de
 
 
 def construir(conexion, filtros, origen="real", ahora=None):
     """Modelo del informe con las secciones y los filtros elegidos."""
+    ahora = int(ahora or time.time())
     tramos, ocupacion = [], None
     if filtros.desde is not None:
         tramos = consultas.leer_tramos(conexion, filtros.desde, filtros.hasta, filtros.tramo)
         ocupacion = consultas.leer_ocupacion(conexion, filtros.desde, filtros.hasta)
     agrupacion = "dia" if filtros.tramo == 3600 else "hora"
 
+    desde, hasta = filtros.desde, filtros.hasta
+
+    # Sección → (función que la construye, qué decir si devuelve None). Las que no
+    # están aquí salen de las muestras del equipo (secciones_tiempo).
+    propias = {
+        "procesos": (lambda: secciones_procesos.procesos(
+            conexion, desde, hasta, tramos, ocupacion["ram_total_bytes"]), "sin_procesos"),
+        "subinformes": (lambda: secciones_procesos.subinformes(conexion, filtros, tramos), "sin_procesos"),
+        "seguimiento": (lambda: secciones_procesos.seguimiento(
+            conexion, filtros, tramos, agrupacion), "proceso_sin_datos"),
+        "eventos": (lambda: secciones_objetivos.eventos(conexion, desde, hasta), "sin_eventos"),
+        "marcas_objetivos": (lambda: secciones_objetivos.marcas_objetivos(
+            conexion, desde, hasta, ahora), "sin_marcas"),
+    }
+
     def construir_seccion(clave):
         necesita = SECCIONES[clave]
-        if necesita == "intervalo":
+        if necesita in ("intervalo", "proceso"):
             if not tramos:
                 return _sin_datos(clave, "sin_muestras")
-            if clave == "procesos":
-                seccion = secciones_procesos.procesos(
-                    conexion, filtros.desde, filtros.hasta, tramos, ocupacion["ram_total_bytes"])
-                return seccion or _sin_datos(clave, "sin_procesos")
-            seccion = secciones_tiempo.construir(clave, tramos, agrupacion, ocupacion)
-            return seccion or _sin_datos(clave, "sin_sensores")
+            construir_propia, motivo = propias.get(clave, (
+                lambda: secciones_tiempo.construir(clave, tramos, agrupacion, ocupacion), "sin_sensores"))
+            return construir_propia() or _sin_datos(clave, motivo)
         if necesita is None:  # la portada solo usa pageHeader
             return {"clave": clave, "datos": [], "tablas": [], "graficos": []}
         if not filtros.escaneo:
@@ -60,10 +73,11 @@ def construir(conexion, filtros, origen="real", ahora=None):
             "desde": filtros.desde,
             "hasta": filtros.hasta,
             "tramo": filtros.tramo,
+            "marca": filtros.marca and filtros.marca["nombre"],
             "escaneo": filtros.escaneo,
             "zona": config.NOMBRE_ZONA,
         },
-        "pageFooter": {"generado": int(ahora or time.time())},
+        "pageFooter": {"generado": ahora},
     }
 
     motivos = [s.get("noData") for s in secciones if s["clave"] != "portada"]

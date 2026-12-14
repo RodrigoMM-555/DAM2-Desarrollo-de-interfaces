@@ -1,16 +1,17 @@
 """Validación de los parámetros que elige el usuario."""
 
+import time
 from dataclasses import dataclass
 from datetime import datetime
 
 from monitor import config
-from monitor.db import consultas_disco
+from monitor.db import consultas_disco, consultas_objetivos
 from monitor.reports.catalogo import SECCIONES, necesita
 
-TRAMOS_PERMITIDOS = (60, 300, 900, 3600)  # todos caben un número exacto de veces en 1 h
+TRAMOS_PERMITIDOS = (10, 60, 300, 900, 3600)  # todos caben un número exacto de veces en 1 h
 
 # (duración máxima del intervalo, tramo) para el modo automático
-TRAMO_AUTOMATICO = ((2 * 3600, 60), (12 * 3600, 300), (48 * 3600, 900))
+TRAMO_AUTOMATICO = ((600, 10), (2 * 3600, 60), (12 * 3600, 300), (48 * 3600, 900))
 
 
 class ErrorFiltro(ValueError):
@@ -29,6 +30,8 @@ class Filtros:
     desde: int | None = None
     hasta: int | None = None
     tramo: int | None = None
+    marca: dict | None = None     # marca de la que sale el intervalo, si se filtra por una
+    proceso: str | None = None    # proceso del informe de seguimiento
     escaneo: dict | None = None   # escaneo que se muestra
     anterior: dict | None = None  # escaneo con el que se compara
 
@@ -71,6 +74,22 @@ def validar_intervalo(desde_texto, hasta_texto, tramo_texto="auto"):
     return desde, hasta, elegir_tramo(desde, hasta, tramo_texto)
 
 
+def leer_intervalo(conexion, parametros, ahora=None):
+    """Devuelve (marca, desde, hasta, tramo).
+
+    Al filtrar por una marca se usan sus segundos exactos: los campos de fecha del
+    formulario solo llegan al minuto. Si sigue abierta, llega hasta ahora.
+    """
+    if not parametros.get("marca"):
+        return None, *validar_intervalo(
+            parametros.get("desde"), parametros.get("hasta"), parametros.get("tramo"))
+    marca = consultas_objetivos.leer_marca(conexion, parametros.get("marca"))
+    if not marca:
+        raise ErrorFiltro("marca_no_encontrada")
+    desde, hasta = marca["inicio"], marca["fin"] or int(ahora or time.time()) + 1
+    return marca, desde, hasta, elegir_tramo(desde, hasta, parametros.get("tramo"))
+
+
 def validar_secciones(texto):
     """'cpu,portada' → ['portada', 'cpu'], siempre en el orden del catálogo."""
     pedidas = {s for s in (texto or "").split(",") if s}
@@ -110,10 +129,13 @@ def _buscar(escaneos, identificador):
 def validar(conexion, parametros):
     """Convierte los parámetros de la URL en Filtros. Solo mira los que se van a usar."""
     filtros = Filtros(validar_secciones(parametros.get("secciones")))
-    if necesita(filtros.secciones, "intervalo"):
-        filtros.desde, filtros.hasta, filtros.tramo = validar_intervalo(
-            parametros.get("desde"), parametros.get("hasta"), parametros.get("tramo")
-        )
+    seguir = necesita(filtros.secciones, "proceso")
+    if seguir or necesita(filtros.secciones, "intervalo"):
+        filtros.marca, filtros.desde, filtros.hasta, filtros.tramo = leer_intervalo(conexion, parametros)
+    if seguir:
+        filtros.proceso = (parametros.get("proceso") or "").strip()
+        if not filtros.proceso:
+            raise ErrorFiltro("falta_proceso")
     comparar = necesita(filtros.secciones, "comparacion")
     if comparar or necesita(filtros.secciones, "escaneo"):
         filtros.escaneo, filtros.anterior = elegir_escaneos(

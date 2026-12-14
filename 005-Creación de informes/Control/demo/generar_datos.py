@@ -19,7 +19,9 @@ from pathlib import Path
 
 from demo.simulador import EQUIPO_DEMO, HORA, MB, apagado, simular_muestra, simular_procesos
 from monitor import config
-from monitor.db import consultas, consultas_disco, consultas_procesos
+from monitor.collector.recolector import guardar_procesos
+from monitor.collector.vigilante import Vigilante, medidas_del_equipo
+from monitor.db import consultas, consultas_disco, consultas_objetivos, consultas_procesos
 from monitor.db.conexion import abrir, crear_esquema
 from monitor.storage_scan.medidor import Carpeta
 
@@ -77,6 +79,31 @@ def simular_escaneo(conexion, indice, fin):
     consultas_disco.guardar_escaneo(conexion, escaneo, list(carpetas.values()))
 
 
+# Métrica, proceso y límite. El último solo se sigue, sin límite.
+OBJETIVOS_DEMO = (
+    ("ram", None, 85), ("cpu", None, 90), ("temp_cpu", None, 80),
+    ("proceso", "gradle", 45), ("proceso", "firefox", None),
+)
+# Nombre y horas antes del final en que empieza y acaba cada marca.
+MARCAS_DEMO = (
+    ("Descargar los vídeos", 8.25, 7.45),
+    ("Compilar la aplicación", 3.3, 2.4),
+    ("Probar una página", 0.5, 0.4),
+)
+
+
+def simular_objetivos(conexion, fin, horas):
+    for anterior in consultas_objetivos.leer_objetivos(conexion):
+        consultas_objetivos.borrar_objetivo(conexion, anterior["id"])
+    for anterior in consultas_objetivos.leer_marcas(conexion):
+        consultas_objetivos.borrar_marca(conexion, anterior["id"])
+    for objetivo in OBJETIVOS_DEMO:
+        consultas_objetivos.crear_objetivo(conexion, *objetivo, fin - horas * HORA)
+    for nombre, empieza, acaba in MARCAS_DEMO:
+        consultas_objetivos.abrir_marca(conexion, nombre, fin - int(empieza * HORA))
+        consultas_objetivos.cerrar_marca(conexion, fin - int(acaba * HORA))
+
+
 def generar(ruta, horas=24, fin=None, semilla=5):
     """Vacía la base de demostración y la vuelve a llenar. Devuelve las muestras creadas."""
     ruta = Path(ruta)
@@ -93,14 +120,17 @@ def generar(ruta, horas=24, fin=None, semilla=5):
         consultas.guardar_equipo(conexion, EQUIPO_DEMO)
         simular_escaneo(conexion, 0, fin - 14 * 24 * HORA)
         simular_escaneo(conexion, 1, fin)
+        simular_objetivos(conexion, fin, horas)
+        vigilante = Vigilante()
         for ts in range(fin - horas * HORA, fin, intervalo):
             if apagado((fin - ts) / HORA):
                 continue
             muestra = simular_muestra(ts, fin, intervalo, azar)
             consultas.guardar_muestra(conexion, muestra)
+            vigilante.revisar(conexion, ts, intervalo, medidas_del_equipo(muestra))
             creadas += 1
             if creadas % 3 == 0:  # cada 6 segundos
-                consultas_procesos.guardar(conexion, ts, simular_procesos(muestra, fin, azar))
+                guardar_procesos(conexion, ts, simular_procesos(muestra, fin, azar), vigilante)
     return creadas
 
 

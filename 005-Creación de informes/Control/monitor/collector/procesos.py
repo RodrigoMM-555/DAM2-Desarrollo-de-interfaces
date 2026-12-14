@@ -49,8 +49,9 @@ class LectorProcesos:
         return list(grupos.values())
 
 
-def elegir_principales(procesos, maximo=config.MAX_PROCESOS):
-    """Los que más CPU usan y los que más RAM, sin repetir."""
+def elegir_principales(procesos, maximo=config.MAX_PROCESOS, seguidos=()):
+    """Los que más CPU usan, los que más RAM y los que el usuario sigue, sin repetir."""
     por_cpu = sorted((p for p in procesos if p["cpu_pct"] > 0), key=lambda p: -p["cpu_pct"])[:maximo]
     por_ram = sorted(procesos, key=lambda p: -p["ram_bytes"])[:maximo]
-    return list({p["nombre"]: p for p in por_cpu + por_ram}.values())
+    fijos = [p for p in procesos if p["nombre"] in seguidos]
+    return list({p["nombre"]: p for p in por_cpu + por_ram + fijos}.values())

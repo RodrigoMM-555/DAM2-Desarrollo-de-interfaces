@@ -19,10 +19,12 @@
     <h1 data-t="app.titulo"></h1>
     <nav id="navegacion">
       <a id="nav-monitor" href="#/monitor" data-t="nav.monitor"></a>
+      <a id="nav-marcas" href="#/marcas" data-t="nav.marcas"></a>
       <a id="nav-informe" href="#/informe" data-t="nav.informe"></a>
       <a id="nav-almacenamiento" href="#/almacenamiento" data-t="nav.almacenamiento"></a>
     </nav>
     <span id="etiqueta-demo" class="etiqueta" data-t="app.demo" hidden></span>
+    <a id="marca-cabecera" class="etiqueta" href="#/marcas" hidden></a>
     <span id="estado-recolector" class="estado" role="status"></span>
     <button id="boton-recolector" type="button" hidden></button>
   </header>
@@ -53,6 +55,7 @@
             <button type="button" data-horas="todo" data-t="filtros.todo"></button>
           </div>
           <p id="ayuda-rapidos-monitor" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.marca"></span><select name="marca"></select></label>
           <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
           <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
           <button class="principal" data-t="monitor.ver"></button>
@@ -82,6 +85,67 @@
       </section>
     </div>
 
+    <!-- ========== Marcas y objetivos ========== -->
+    <div id="vista-marcas" class="contenido" hidden>
+      <div class="lateral">
+        <form id="abrir-marca" class="grupo" novalidate>
+          <h2 data-t="marcas.nueva"></h2>
+          <label><span data-t="marcas.empiezo"></span>
+            <input id="nombre-marca" type="text" maxlength="60" autocomplete="off" aria-describedby="ayuda-marca"></label>
+          <p id="ayuda-marca" class="ayuda" data-t="marcas.ayuda"></p>
+          <button class="principal" data-t="marcas.empezar"></button>
+        </form>
+        <div id="marca-en-curso" class="grupo" hidden>
+          <h2 data-t="marcas.nueva"></h2>
+          <p id="marca-en-curso-texto"></p>
+          <button id="cerrar-marca" type="button" class="principal" data-t="marcas.terminar"></button>
+        </div>
+        <form id="nuevo-objetivo" class="grupo" novalidate>
+          <h2 data-t="objetivos.nuevo"></h2>
+          <label><span data-t="objetivos.metrica"></span><select name="metrica"></select></label>
+          <label id="campo-proceso-objetivo"><span data-t="filtros.proceso"></span>
+            <input name="proceso" list="procesos-conocidos" maxlength="60" autocomplete="off" spellcheck="false"></label>
+          <label><span data-t="objetivos.limite"></span>
+            <input name="limite" type="number" min="1" max="110" step="any" aria-describedby="ayuda-limite"></label>
+          <p id="ayuda-limite" class="ayuda"></p>
+          <button data-t="objetivos.crear"></button>
+        </form>
+        <datalist id="procesos-conocidos"></datalist>
+      </div>
+
+      <section class="panel" aria-labelledby="titulo-marcas">
+        <h2 id="titulo-marcas" tabindex="-1" data-t="nav.marcas"></h2>
+        <p id="aviso-marcas" role="status"></p>
+        <h3 data-t="marcas.titulo"></h3>
+        <p id="sin-marcas" class="ayuda" data-t="marcas.vacio" hidden></p>
+        <div id="tabla-marcas" class="desplazable">
+          <table>
+            <thead><tr>
+              <th scope="col" data-t="marcas.col.nombre"></th>
+              <th scope="col" class="num" data-t="marcas.col.inicio"></th>
+              <th scope="col" class="num" data-t="marcas.col.fin"></th>
+              <th scope="col" class="num" data-t="marcas.col.duracion"></th>
+              <th scope="col" data-t="marcas.col.acciones"></th>
+            </tr></thead>
+            <tbody id="filas-marcas"></tbody>
+          </table>
+        </div>
+        <h3 data-t="objetivos.titulo"></h3>
+        <p id="sin-objetivos" class="ayuda" data-t="objetivos.vacio" hidden></p>
+        <div id="tabla-objetivos" class="desplazable">
+          <table>
+            <thead><tr>
+              <th scope="col" data-t="objetivos.col.nombre"></th>
+              <th scope="col" class="num" data-t="objetivos.col.eventos"></th>
+              <th scope="col" class="num" data-t="objetivos.col.ultimo"></th>
+              <th scope="col" data-t="marcas.col.acciones"></th>
+            </tr></thead>
+            <tbody id="filas-objetivos"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
     <!-- ========== Informe ========== -->
     <div id="vista-informe" class="contenido" hidden>
       <form id="filtros" class="lateral" novalidate>
@@ -102,11 +166,13 @@
             <button type="button" data-horas="todo" data-t="filtros.todo"></button>
           </div>
           <p id="ayuda-rapidos" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.marca"></span><select name="marca"></select></label>
           <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
           <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
           <label><span data-t="filtros.tramo"></span>
             <select name="tramo">
               <option value="auto" data-t="filtros.tramo.auto"></option>
+              <option value="10" data-t="filtros.tramo.10"></option>
               <option value="60" data-t="filtros.tramo.60"></option>
               <option value="300" data-t="filtros.tramo.300"></option>
               <option value="900" data-t="filtros.tramo.900"></option>
@@ -115,6 +181,9 @@
           </label>
           <p id="disponibles" class="ayuda"></p>
         </fieldset>
+
+        <label id="filtro-proceso" hidden><span data-t="filtros.proceso"></span>
+          <input name="proceso" list="procesos-conocidos" autocomplete="off" spellcheck="false"></label>
 
         <fieldset id="filtro-escaneo" class="grupo" hidden>
           <legend data-t="filtros.escaneos"></legend>

@@ -13,7 +13,7 @@ const formulario = $("monitor");
 let visible = false;      // ¿se está viendo esta pantalla?
 let pausado = false;
 let temporizador = null;
-let intervalo = null;     // { desde, hasta } del histórico que se está viendo
+let intervalo = null;     // { desde, hasta, marca } del histórico que se está viendo
 let proceso = "";         // proceso del que se enseña el aporte
 let procesos = [];        // última lista recibida
 let orden = { columna: "cpu_pct", sentido: -1 };
@@ -163,7 +163,7 @@ function elegirProceso(nombre) {
 function cambiarModo() {
   $("controles-vivo").hidden = !enVivo();
   $("controles-historico").hidden = enVivo();
-  intervalo = { desde: formulario.desde.value, hasta: formulario.hasta.value };
+  intervalo = { desde: formulario.desde.value, hasta: formulario.hasta.value, marca: formulario.marca.value };
   // Los dos modos tienen ejes distintos: se empieza con gráficos nuevos.
   for (const { dibujo, figura } of dibujos.values()) { dibujo.destroy(); figura.remove(); }
   dibujos = new Map();

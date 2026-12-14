@@ -12,7 +12,8 @@ from monitor import config
 from monitor.collector.bloqueo import Bloqueo, hay_otro_grabando
 from monitor.collector.lectura import FuenteReal
 from monitor.collector.procesos import elegir_principales
-from monitor.db import consultas, consultas_procesos
+from monitor.collector.vigilante import Vigilante, medidas_de_procesos, medidas_del_equipo
+from monitor.db import consultas, consultas_objetivos, consultas_procesos
 from monitor.db.conexion import abrir, crear_esquema
 
 registro = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ def grabar(ruta_bd, parar, crear_fuente=FuenteReal, intervalo=config.SEGUNDOS_EN
     """
     crear_esquema(ruta_bd)
     fuente = crear_fuente()
+    vigilante = Vigilante()
     with abrir(ruta_bd) as conexion:
         consultas.guardar_equipo(conexion, fuente.leer_equipo())
 
@@ -36,9 +38,9 @@ def grabar(ruta_bd, parar, crear_fuente=FuenteReal, intervalo=config.SEGUNDOS_EN
             muestra = fuente.leer()
             with abrir(ruta_bd) as conexion:
                 consultas.guardar_muestra(conexion, muestra)
+                vigilante.revisar(conexion, muestra["ts"], intervalo, medidas_del_equipo(muestra))
                 if muestra["ts"] >= proximos_procesos:
-                    procesos = elegir_principales(fuente.leer_procesos())
-                    consultas_procesos.guardar(conexion, muestra["ts"], procesos)
+                    guardar_procesos(conexion, muestra["ts"], fuente.leer_procesos(), vigilante)
                     proximos_procesos = muestra["ts"] + config.SEGUNDOS_ENTRE_PROCESOS
                 if muestra["ts"] >= proxima_limpieza:
                     limpiar(conexion, muestra["ts"])
@@ -48,9 +50,17 @@ def grabar(ruta_bd, parar, crear_fuente=FuenteReal, intervalo=config.SEGUNDOS_EN
             registro.exception("No se ha podido guardar una muestra")
 
 
+def guardar_procesos(conexion, ts, procesos, vigilante):
+    """Guarda los principales y los que se siguen, aunque estos apenas gasten."""
+    seguidos = {o["proceso"] for o in consultas_objetivos.leer_objetivos(conexion)}
+    consultas_procesos.guardar(conexion, ts, elegir_principales(procesos, seguidos=seguidos))
+    vigilante.revisar(conexion, ts, config.SEGUNDOS_ENTRE_PROCESOS, medidas_de_procesos(procesos))
+
+
 def limpiar(conexion, ahora):
     """Borra lo que supera los días de retención."""
     consultas.borrar_anteriores_a(conexion, ahora - config.DIAS_RETENCION * 86400)
+    consultas_objetivos.borrar_eventos_anteriores_a(conexion, ahora - config.DIAS_RETENCION * 86400)
     consultas_procesos.borrar_anteriores_a(conexion, ahora - config.DIAS_RETENCION_PROCESOS * 86400)
 
 

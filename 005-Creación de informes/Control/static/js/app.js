@@ -5,13 +5,14 @@ import { crearFormato } from "./formato.js";
 import { $, comun } from "./interfaz.js";
 import { cargarTextos, t, traducirPagina } from "./textos.js";
 import { prepararAlmacenamiento } from "./vistaAlmacenamiento.js";
+import { prepararMarcas, refrescarMarcas } from "./vistaMarcas.js";
 import { mostrarMonitor, prepararMonitor } from "./vistaMonitor.js";
 import {
-  actualizarEscaneos, aplicarPlantilla, mostrarDisponibles, mostrarError, prepararInforme,
+  abrirInforme, actualizarEscaneos, mostrarDisponibles, mostrarError, prepararInforme,
 } from "./vistaInforme.js";
 
 const SEGUNDOS_ENTRE_ESTADOS = 5;
-const PANTALLAS = ["monitor", "informe", "almacenamiento"];
+const PANTALLAS = ["monitor", "marcas", "informe", "almacenamiento"];
 
 // ---------- Navegación: la pantalla va en la dirección (#/almacenamiento) ----------
 
@@ -23,6 +24,7 @@ function mostrarPantalla() {
     $(`vista-${nombre}`).hidden = nombre !== actual;
     $(`nav-${nombre}`).ariaCurrent = nombre === actual ? "page" : null;
   }
+  if (actual === "marcas") refrescarMarcas().catch(console.error);
   mostrarMonitor(actual === "monitor"); // solo pide datos mientras se ve
   document.title = `${t(`nav.${actual}`)} · ${t("app.titulo")}`;
 }
@@ -71,17 +73,6 @@ async function cambiarRecolector(evento) {
   }
 }
 
-/** Botón «Crear informe» de Almacenamiento: abre el informe con ese mismo escaneo. */
-function crearInformeDeEscaneo(escaneo, comparar) {
-  const formulario = $("filtros");
-  aplicarPlantilla("almacenamiento");
-  formulario.escaneo.value = escaneo;
-  actualizarEscaneos();
-  formulario.comparar.value = comparar;
-  location.hash = "#/informe";
-  formulario.requestSubmit();
-}
-
 async function arrancar() {
   await cargarTextos("es");
   traducirPagina();
@@ -90,7 +81,11 @@ async function arrancar() {
     comun.formato = crearFormato("es-ES", comun.estado.zona);
     prepararMonitor(actualizarEstado);
     await prepararInforme(actualizarEstado);
-    await prepararAlmacenamiento({ alCambiar: actualizarEscaneos, crearInforme: crearInformeDeEscaneo });
+    await prepararMarcas(abrirInforme);
+    await prepararAlmacenamiento({
+      alCambiar: actualizarEscaneos,
+      crearInforme: (escaneo, comparar) => abrirInforme("almacenamiento", { escaneo, comparar }),
+    });
   } catch (error) {
     location.hash = "#/informe";
     mostrarPantalla();

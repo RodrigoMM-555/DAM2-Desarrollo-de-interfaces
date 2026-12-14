@@ -41,7 +41,7 @@ h2, .migas { overflow-wrap: anywhere; }
   background: var(--petroleo-900);
   color: var(--blanco);
 }
-.cabecera nav { display: flex; gap: .25rem; margin-right: auto; }
+.cabecera nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
 .cabecera nav a { padding: .4rem .9rem; border-radius: .6rem; color: var(--blanco); text-decoration: none; }
 .cabecera nav a:hover { background: var(--petroleo-700); }
 .cabecera nav a[aria-current] { background: var(--blanco); color: var(--petroleo-900); font-weight: 700; }
@@ -142,6 +142,12 @@ button.ordenar:hover { background: none; }
 thead :focus-visible { outline-color: var(--amarillo); }
 [aria-sort="descending"] button::after { content: " ▼"; }
 [aria-sort="ascending"] button::after { content: " ▲"; }
+
+/* Marcas y objetivos */
+.acciones { white-space: nowrap; }
+.acciones button + button { margin-left: .75rem; }
+a.etiqueta { text-decoration: none; }
+input:disabled { background: var(--menta-100); color: var(--suave); }
 
 /* Explorador de carpetas */
 .explorador { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }

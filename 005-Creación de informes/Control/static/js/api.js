@@ -29,6 +29,10 @@ export const ordenarRecolector = (accion) => ordenar(`api/recolector/${accion}`)
 export const leerVivo = (filtros) => pedir(`api/vivo?${new URLSearchParams(filtros)}`);
 export const leerHistorico = (filtros) => pedir(`api/historico?${new URLSearchParams(filtros)}`);
 
+export const leerObjetivos = () => pedir("api/objetivos");
+export const ordenarMarca = (accion, datos) => ordenar(`api/marcas/${accion}`, datos);
+export const ordenarObjetivo = (accion, datos) => ordenar(`api/objetivos/${accion}`, datos);
+
 export const leerPlantillas = () => pedir("api/plantillas");
 export const pedirInforme = (filtros) => pedir(`api/informes?${new URLSearchParams(filtros)}`);
 

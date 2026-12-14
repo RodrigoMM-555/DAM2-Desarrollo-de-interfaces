@@ -9,6 +9,7 @@ export const $ = (id) => document.getElementById(id);
 export const comun = {
   estado: null,            // última respuesta de /api/estado
   formato: crearFormato(), // números y fechas
+  marcas: [],              // marcas guardadas, de la más nueva a la más antigua
   escaneos: [],            // escaneos guardados, del más nuevo al más antiguo
 };
 
@@ -49,8 +50,20 @@ export function ponerIntervalo(formulario, horas) {
   // El fin no se incluye, así que se redondea al minuto siguiente a la última muestra.
   const hasta = Math.floor((muestras ? ultima : ahora) / 60) * 60 + 60;
   const desde = horas === "todo" ? (muestras ? primera : hasta - 3600) : hasta - horas * 3600;
+  formulario.marca.value = "";
+  aplicarMarca(formulario);
   formulario.desde.value = aCampoFecha(desde, zona);
   formulario.hasta.value = aCampoFecha(hasta, zona);
+}
+
+/** Con una marca elegida, el intervalo es el suyo: las fechas se enseñan, pero no se tocan.
+ *  Al servidor se le envía la marca, que tiene los segundos exactos. */
+export function aplicarMarca(formulario) {
+  const marca = comun.marcas.find((m) => String(m.id) === formulario.marca.value);
+  formulario.desde.disabled = formulario.hasta.disabled = Boolean(marca);
+  if (!marca) return;
+  formulario.desde.value = aCampoFecha(marca.inicio, comun.estado.zona);
+  formulario.hasta.value = aCampoFecha((marca.fin ?? Date.now() / 1000) + 59, comun.estado.zona);
 }
 
 /** Los colores salen de css/marca.css para no repetirlos aquí. */

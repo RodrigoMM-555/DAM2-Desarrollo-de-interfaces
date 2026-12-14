@@ -23,9 +23,14 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
   const cero = numero(0);
   const uno = numero(1);
   const dos = numero(2);
+  const hastaUno = new Intl.NumberFormat(idioma, { maximumFractionDigits: 1 });
   const conSigno = numero(1, "exceptZero");
   const tamano = (bytes, n = uno) =>
     Math.abs(bytes) < GB ? `${n.format(bytes / MB)} MB` : `${n.format(bytes / GB)} GB`;
+
+  /** En «RAM por encima del {limite} %», el número también va con el formato del idioma. */
+  const conNumeros = (datos = {}) => Object.fromEntries(
+    Object.entries(datos).map(([clave, v]) => [clave, typeof v === "number" ? hastaUno.format(v) : v]));
 
   const formato = {
     entero: (n) => cero.format(n),
@@ -35,7 +40,7 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
     tamano: (bytes) => tamano(bytes),
     tamanoConSigno: (bytes) => tamano(bytes, conSigno),
     /** Un nombre propio llega como texto; uno de la aplicación, como { clave, datos }. */
-    texto: (valor) => (typeof valor === "string" ? valor : t(valor.clave, valor.datos)),
+    texto: (valor) => (typeof valor === "string" ? valor : t(valor.clave, conNumeros(valor.datos))),
     porcentaje_unidad: (n) => `${uno.format(n)} %`,
     diferencia: (bytes) => conSigno.format(bytes / MB),
     grados: (n) => uno.format(n),
@@ -43,6 +48,10 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
     velocidad_unidad: (n) => `${dos.format(n / MB)} MB/s`,
     cambio: (n) => (n === null ? t("carpeta.nueva") : conSigno.format(n)),
     momento: (epoch) => `${formato.diaCorto(epoch)} ${formato.hora(epoch)}`,
+    momentoSegundos: (epoch) => `${formato.diaCorto(epoch)} ${formato.horaSegundos(epoch)}`,
+    /** Valor que lleva su propio tipo: en la misma columna hay porcentajes y grados. */
+    medida: ({ tipo, valor }) => formato[tipo](valor),
+    minutos_unidad: (minutos) => `${(minutos < 1 ? dos : uno).format(minutos)} min`,
     ocupacion: ({ usado, total }) =>
       t("informe.deTotal", {
         usado: formato.gigabytes(usado),
@@ -60,7 +69,15 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
       day: "2-digit", month: "2-digit", year: "numeric",
       hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     }),
+    fechaHoraSegundos: fecha({
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }),
     duracion(segundos) {
+      if (segundos < 60) return `${Math.round(segundos)} s`;
+      if (segundos < 600 && Math.round(segundos) % 60) {
+        return `${Math.floor(segundos / 60)} min ${Math.round(segundos) % 60} s`;
+      }
       const minutos = Math.round(segundos / 60);
       const horas = Math.floor(minutos / 60);
       return horas ? `${horas} h ${minutos % 60} min` : `${minutos} min`;

@@ -59,7 +59,7 @@ function modeloDePrueba() {
 }
 
 test("el PDF tiene pie con fecha y página, grupos, subtotales y total", () => {
-  const definicion = crearDefinicion(modeloDePrueba(), { formato, imagenes: {}, colores: {} });
+  const definicion = crearDefinicion(modeloDePrueba(), { formato, imagenes: new Map(), colores: {} });
 
   const pie = definicion.footer(2, 5).columns.map((c) => c.text);
   assert.deepEqual(pie, ["Generado el 14/12/2026, 10:00", "Página 2 de 5"]);
@@ -75,7 +75,7 @@ test("el PDF tiene pie con fecha y página, grupos, subtotales y total", () => {
 });
 
 test("una sección sin datos lo explica en el informe", () => {
-  const definicion = crearDefinicion(modeloDePrueba(), { formato, imagenes: {}, colores: {} });
+  const definicion = crearDefinicion(modeloDePrueba(), { formato, imagenes: new Map(), colores: {} });
   assert.equal(definicion.content.at(-1).text, "Todavía no se ha escaneado ninguna carpeta.");
 });
 
@@ -90,16 +90,17 @@ test("nombres, diferencias y cambios", () => {
 
 test("no falta ningún texto en el fichero de idioma", async () => {
   const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
-  const ficheros = ["app", "formato", "graficos", "interfaz", "vistaMonitor", "vistaInforme", "vistaAlmacenamiento", "renderers/pdf"];
+  const ficheros = ["app", "formato", "graficos", "interfaz", "vistaMonitor", "vistaMarcas", "vistaInforme", "vistaAlmacenamiento", "renderers/pdf"];
   const codigo = ficheros.map((f) => leer(`static/js/${f}.js`)).join();
   const claves = [
     ...[...codigo.matchAll(/\bt\("([\w.]+)"/g)].map((m) => m[1]),
     ...[...leer("static/index.html").matchAll(/data-t="([\w.]+)"/g)].map((m) => m[1]),
     // Claves que escribe Python: errores, nombres de carpeta y grupos.
-    ...["filtros", "secciones_carpetas"].flatMap((f) => {
-      const python = leer(`monitor/reports/${f}.py`);
+    ...["reports/filtros", "reports/secciones_carpetas", "api/rutas_objetivos"].flatMap((f) => {
+      const python = leer(`monitor/${f}.py`);
       return [
         ...[...python.matchAll(/ErrorFiltro\("(\w+)"\)/g)].map((m) => `error.${m[1]}`),
+        ...[...python.matchAll(/_texto\("\w+", "(\w+)"\)/g)].map((m) => `error.${m[1]}`),
         ...[...python.matchAll(/"clave": "(carpeta\.\w+)"/g)].map((m) => m[1]),
       ];
     }),
@@ -107,4 +108,33 @@ test("no falta ningún texto en el fichero de idioma", async () => {
   ];
   assert.ok(claves.length > 80);
   assert.deepEqual(claves.filter((clave) => !(clave in textos)), []);
+});
+
+test("los subinformes se pintan dentro de su sección", () => {
+  const modelo = modeloDePrueba();
+  const parte = (proceso) => ({
+    clave: "subinforme", titulo: { clave: "subinforme.titulo", datos: { proceso } },
+    datos: [{ clave: "cpu_media", tipo: "porcentaje_unidad", valor: 12.5 }], tablas: [], graficos: [],
+  });
+  modelo.secciones = [{
+    clave: "subinformes", datos: [], tablas: [], graficos: [], subinformes: [parte("gradle"), parte("code")],
+  }];
+  const { content } = crearDefinicion(modelo, { formato, imagenes: new Map(), colores: {} });
+  const titulos = content.filter((bloque) => bloque.style === "seccion").map((bloque) => bloque.text);
+  assert.deepEqual(titulos, ["Detalle por proceso", "Proceso: gradle", "Proceso: code"]);
+});
+
+test("un total que solo cuenta líneas ocupa toda la fila", () => {
+  const modelo = modeloDePrueba();
+  modelo.secciones[0].tablas[0].summary = { lineas: 7 };
+  const { content } = crearDefinicion(modelo, { formato, imagenes: new Map(), colores: {} });
+  const fila = content.filter((bloque) => bloque.table).at(-1).table.body.at(-1);
+  assert.equal(fila.length, 4);
+  assert.deepEqual([fila[0].text, fila[0].colSpan], ["Total general (líneas: 7)", 4]);
+});
+
+test("límites, duraciones y medidas con unidad", () => {
+  assert.equal(formato.texto({ clave: "objetivo.ram", datos: { limite: 85.5, proceso: null } }), "RAM > 85,5 %");
+  assert.equal(formato.medida({ tipo: "grados_unidad", valor: 88 }), "88,0 °C");
+  assert.deepEqual([14, 60, 100, 600, 5400].map(formato.duracion), ["14 s", "1 min", "1 min 40 s", "10 min", "1 h 30 min"]);
 });
