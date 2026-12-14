@@ -1,0 +1,9 @@
+# Datos reales del equipo: nunca se publican (el repositorio es público)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.lock
+
+.venv/
+__pycache__/

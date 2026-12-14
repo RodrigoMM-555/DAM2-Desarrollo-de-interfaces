@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor del equipo</title>
+  <link rel="icon" href="icono.svg">
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="vendor/pdfmake.min.js" defer></script>
+  <script src="js/app.js" type="module"></script>
+</head>
+<body>
+  <!-- Los textos se rellenan desde i18n/*.json con las claves data-t -->
+  <a class="saltar" href="#principal" data-t="app.saltar"></a>
+
+  <header class="cabecera">
+    <h1 data-t="app.titulo"></h1>
+    <nav id="navegacion">
+      <a id="nav-monitor" href="#/monitor" data-t="nav.monitor"></a>
+      <a id="nav-marcas" href="#/marcas" data-t="nav.marcas"></a>
+      <a id="nav-informe" href="#/informe" data-t="nav.informe"></a>
+      <a id="nav-almacenamiento" href="#/almacenamiento" data-t="nav.almacenamiento"></a>
+    </nav>
+    <span id="etiqueta-demo" class="etiqueta" data-t="app.demo" hidden></span>
+    <a id="marca-cabecera" class="etiqueta" href="#/marcas" hidden></a>
+    <span id="estado-recolector" class="estado" role="status"></span>
+    <button id="boton-recolector" type="button" hidden></button>
+  </header>
+
+  <main id="principal" tabindex="-1">
+
+    <!-- ========== Monitor: en vivo e histórico ========== -->
+    <div id="vista-monitor" class="contenido" hidden>
+      <form id="monitor" class="lateral" novalidate>
+        <h2 data-t="monitor.titulo"></h2>
+        <fieldset>
+          <legend data-t="monitor.modo"></legend>
+          <div class="casillas">
+            <label class="casilla"><input type="radio" name="modo" value="vivo" checked><span data-t="monitor.vivo"></span></label>
+            <label class="casilla"><input type="radio" name="modo" value="historico"><span data-t="monitor.historico"></span></label>
+          </div>
+        </fieldset>
+        <div id="controles-vivo" class="grupo">
+          <p class="ayuda" data-t="monitor.vivo.ayuda"></p>
+          <button id="pausar" type="button" aria-pressed="false" data-t="monitor.pausar"></button>
+        </div>
+        <fieldset id="controles-historico" hidden>
+          <legend data-t="filtros.intervalo"></legend>
+          <div class="rapidos" role="group" aria-describedby="ayuda-rapidos-monitor">
+            <button type="button" data-horas="1" data-t="filtros.1h"></button>
+            <button type="button" data-horas="6" data-t="filtros.6h"></button>
+            <button type="button" data-horas="24" data-t="filtros.24h"></button>
+            <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+          </div>
+          <p id="ayuda-rapidos-monitor" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.marca"></span><select name="marca"></select></label>
+          <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
+          <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
+          <button class="principal" data-t="monitor.ver"></button>
+        </fieldset>
+      </form>
+
+      <section class="panel" aria-labelledby="titulo-monitor">
+        <h2 id="titulo-monitor"></h2>
+        <p id="aviso-monitor" role="status"></p>
+        <dl id="cifras-monitor" class="cifras"></dl>
+        <div id="graficos-monitor" class="graficos"></div>
+        <div id="bloque-nucleos">
+          <h3 data-t="monitor.nucleos"></h3>
+          <ol id="nucleos" class="nucleos"></ol>
+        </div>
+        <div class="barra">
+          <h3 data-t="monitor.procesos"></h3>
+          <label class="en-linea"><span data-t="monitor.filtrar"></span><input id="filtrar-procesos" type="search" autocomplete="off"></label>
+        </div>
+        <p id="cuantos-procesos" class="ayuda"></p>
+        <div class="desplazable">
+          <table aria-describedby="cuantos-procesos">
+            <thead><tr id="cabecera-procesos"></tr></thead>
+            <tbody id="filas-procesos"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== Marcas y objetivos ========== -->
+    <div id="vista-marcas" class="contenido" hidden>
+      <div class="lateral">
+        <form id="abrir-marca" class="grupo" novalidate>
+          <h2 data-t="marcas.nueva"></h2>
+          <label><span data-t="marcas.empiezo"></span>
+            <input id="nombre-marca" type="text" maxlength="60" autocomplete="off" aria-describedby="ayuda-marca"></label>
+          <p id="ayuda-marca" class="ayuda" data-t="marcas.ayuda"></p>
+          <button class="principal" data-t="marcas.empezar"></button>
+        </form>
+        <div id="marca-en-curso" class="grupo" hidden>
+          <h2 data-t="marcas.nueva"></h2>
+          <p id="marca-en-curso-texto"></p>
+          <button id="cerrar-marca" type="button" class="principal" data-t="marcas.terminar"></button>
+        </div>
+        <form id="nuevo-objetivo" class="grupo" novalidate>
+          <h2 data-t="objetivos.nuevo"></h2>
+          <label><span data-t="objetivos.metrica"></span><select name="metrica"></select></label>
+          <label id="campo-proceso-objetivo"><span data-t="filtros.proceso"></span>
+            <input name="proceso" list="procesos-conocidos" maxlength="60" autocomplete="off" spellcheck="false"></label>
+          <label><span data-t="objetivos.limite"></span>
+            <input name="limite" type="number" min="1" max="110" step="any" aria-describedby="ayuda-limite"></label>
+          <p id="ayuda-limite" class="ayuda"></p>
+          <button data-t="objetivos.crear"></button>
+        </form>
+        <datalist id="procesos-conocidos"></datalist>
+      </div>
+
+      <section class="panel" aria-labelledby="titulo-marcas">
+        <h2 id="titulo-marcas" tabindex="-1" data-t="nav.marcas"></h2>
+        <p id="aviso-marcas" role="status"></p>
+        <h3 data-t="marcas.titulo"></h3>
+        <p id="sin-marcas" class="ayuda" data-t="marcas.vacio" hidden></p>
+        <div id="tabla-marcas" class="desplazable">
+          <table>
+            <thead><tr>
+              <th scope="col" data-t="marcas.col.nombre"></th>
+              <th scope="col" class="num" data-t="marcas.col.inicio"></th>
+              <th scope="col" class="num" data-t="marcas.col.fin"></th>
+              <th scope="col" class="num" data-t="marcas.col.duracion"></th>
+              <th scope="col" data-t="marcas.col.acciones"></th>
+            </tr></thead>
+            <tbody id="filas-marcas"></tbody>
+          </table>
+        </div>
+        <h3 data-t="objetivos.titulo"></h3>
+        <p id="sin-objetivos" class="ayuda" data-t="objetivos.vacio" hidden></p>
+        <div id="tabla-objetivos" class="desplazable">
+          <table>
+            <thead><tr>
+              <th scope="col" data-t="objetivos.col.nombre"></th>
+              <th scope="col" class="num" data-t="objetivos.col.eventos"></th>
+              <th scope="col" class="num" data-t="objetivos.col.ultimo"></th>
+              <th scope="col" data-t="marcas.col.acciones"></th>
+            </tr></thead>
+            <tbody id="filas-objetivos"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== Informe ========== -->
+    <div id="vista-informe" class="contenido" hidden>
+      <form id="filtros" class="lateral" novalidate>
+        <h2 data-t="filtros.titulo"></h2>
+
+        <label><span data-t="filtros.plantilla"></span><select name="plantilla"></select></label>
+        <fieldset>
+          <legend data-t="filtros.secciones"></legend>
+          <div id="secciones" class="casillas"></div>
+        </fieldset>
+
+        <fieldset id="filtro-intervalo" class="grupo">
+          <legend data-t="filtros.intervalo"></legend>
+          <div class="rapidos" role="group" aria-describedby="ayuda-rapidos">
+            <button type="button" data-horas="1" data-t="filtros.1h"></button>
+            <button type="button" data-horas="6" data-t="filtros.6h"></button>
+            <button type="button" data-horas="24" data-t="filtros.24h"></button>
+            <button type="button" data-horas="todo" data-t="filtros.todo"></button>
+          </div>
+          <p id="ayuda-rapidos" class="ayuda" data-t="filtros.rapidos.ayuda"></p>
+          <label><span data-t="filtros.marca"></span><select name="marca"></select></label>
+          <label><span data-t="filtros.desde"></span><input type="datetime-local" name="desde"></label>
+          <label><span data-t="filtros.hasta"></span><input type="datetime-local" name="hasta"></label>
+          <label><span data-t="filtros.tramo"></span>
+            <select name="tramo">
+              <option value="auto" data-t="filtros.tramo.auto"></option>
+              <option value="10" data-t="filtros.tramo.10"></option>
+              <option value="60" data-t="filtros.tramo.60"></option>
+              <option value="300" data-t="filtros.tramo.300"></option>
+              <option value="900" data-t="filtros.tramo.900"></option>
+              <option value="3600" data-t="filtros.tramo.3600"></option>
+            </select>
+          </label>
+          <p id="disponibles" class="ayuda"></p>
+        </fieldset>
+
+        <label id="filtro-proceso" hidden><span data-t="filtros.proceso"></span>
+          <input name="proceso" list="procesos-conocidos" autocomplete="off" spellcheck="false"></label>
+
+        <fieldset id="filtro-escaneo" class="grupo" hidden>
+          <legend data-t="filtros.escaneos"></legend>
+          <label><span data-t="filtros.escaneo"></span><select name="escaneo"></select></label>
+          <label id="campo-comparar"><span data-t="filtros.comparar"></span><select name="comparar"></select></label>
+        </fieldset>
+
+        <button id="generar" class="principal" data-t="accion.generar"></button>
+      </form>
+
+      <section id="informe" class="panel" aria-labelledby="titulo-vista">
+        <div class="barra">
+          <h2 id="titulo-vista" data-t="vista.titulo"></h2>
+          <button id="refrescar" type="button" data-t="accion.refrescar" disabled></button>
+          <button id="imprimir" type="button" data-t="accion.imprimir" disabled></button>
+          <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
+        </div>
+        <p id="aviso" class="ayuda" role="status"></p>
+
+        <!-- Solo se ve uno de estos bloques a la vez (data-panel) -->
+        <div class="mensaje" data-panel="inicial"><p data-t="vista.inicial"></p></div>
+        <div class="mensaje" data-panel="cargando" hidden>
+          <div class="girando" aria-hidden="true"></div>
+          <p data-t="vista.cargando"></p>
+        </div>
+        <div class="mensaje" data-panel="sinDatos" hidden>
+          <h2 id="sin-datos-titulo"></h2>
+          <p id="sin-datos-texto"></p>
+          <p id="sin-datos-disponibles"></p>
+          <button id="usar-disponibles" type="button" data-t="sinDatos.usar"></button>
+          <a id="ir-almacenamiento" class="boton" href="#/almacenamiento" data-t="sinDatos.irAlmacenamiento"></a>
+        </div>
+        <div class="mensaje error" data-panel="error" role="alert" hidden>
+          <h2 data-t="error.titulo"></h2>
+          <p id="error-texto"></p>
+        </div>
+        <dl id="cifras" class="cifras" data-panel="listo" hidden></dl>
+        <iframe id="vista" class="vista" data-panel="listo" hidden></iframe>
+      </section>
+    </div>
+
+    <!-- ========== Almacenamiento ========== -->
+    <div id="vista-almacenamiento" class="contenido" hidden>
+      <div class="lateral">
+        <form id="nuevo-escaneo" class="grupo">
+          <h2 data-t="escaneo.titulo"></h2>
+          <label><span data-t="escaneo.carpeta"></span>
+            <input id="carpeta" type="text" spellcheck="false" autocomplete="off" aria-describedby="ayuda-escaneo"></label>
+          <p id="ayuda-escaneo" class="ayuda" data-t="escaneo.ayuda"></p>
+          <button id="escanear" class="principal" data-t="escaneo.iniciar"></button>
+        </form>
+        <div id="progreso" class="grupo" hidden>
+          <progress id="barra-progreso"></progress>
+          <p id="progreso-texto"></p>
+          <p id="progreso-carpeta" class="ayuda una-linea"></p>
+          <button id="cancelar-escaneo" type="button" data-t="escaneo.cancelar"></button>
+        </div>
+        <p id="aviso-escaneo" role="status"></p>
+
+        <div id="elegir" class="grupo" hidden>
+          <h2 data-t="explorar.titulo"></h2>
+          <label><span data-t="explorar.escaneo"></span><select id="elegir-escaneo"></select></label>
+          <label><span data-t="explorar.comparar"></span><select id="elegir-comparar"></select></label>
+          <button id="crear-informe" type="button" data-t="explorar.informe"></button>
+        </div>
+      </div>
+
+      <section class="panel" aria-labelledby="titulo-carpeta">
+        <div id="sin-escaneos" class="mensaje" hidden><p data-t="explorar.vacio"></p></div>
+        <div id="explorador" class="explorador" hidden>
+          <nav id="ruta-carpeta"><ol id="migas" class="migas"></ol></nav>
+          <div>
+            <h2 id="titulo-carpeta" tabindex="-1"></h2>
+            <p id="resumen-carpeta"></p>
+          </div>
+          <div id="graficos-carpeta" class="graficos"></div>
+          <p id="sin-subcarpetas" class="ayuda" data-t="explorar.sinSubcarpetas" hidden></p>
+          <div class="desplazable">
+            <table>
+              <caption data-t="explorar.tabla"></caption>
+              <thead><tr id="cabecera-carpeta"></tr></thead>
+              <tbody id="filas-carpeta"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
