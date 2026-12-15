@@ -391,5 +391,8 @@
   "plantilla.ia": "Informe para IA",
   "fichero.ia": "informe-ia",
   "app.idioma": "Idioma",
-  "app.temaOscuro": "Tema oscuro"
+  "app.temaOscuro": "Tema oscuro",
+  "arbol.titulo": "O elígela aquí",
+  "arbol.ayuda": "Pulsa una carpeta para elegirla y abrirla. Con el teclado: flechas para moverte e Intro para elegir.",
+  "arbol.ocultas": "Mostrar carpetas ocultas"
 }

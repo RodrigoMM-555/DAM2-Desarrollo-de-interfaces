@@ -391,5 +391,8 @@
   "plantilla.ia": "Report for AI",
   "fichero.ia": "ai-report",
   "app.idioma": "Language",
-  "app.temaOscuro": "Dark theme"
+  "app.temaOscuro": "Dark theme",
+  "arbol.titulo": "Or pick it here",
+  "arbol.ayuda": "Click a folder to pick it and open it. With the keyboard: arrows to move and Enter to pick.",
+  "arbol.ocultas": "Show hidden folders"
 }

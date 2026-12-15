@@ -8,6 +8,7 @@ from monitor.db import consultas_disco
 from monitor.db.conexion import abrir
 from monitor.reports import secciones_carpetas
 from monitor.reports.filtros import ErrorFiltro, elegir_escaneos
+from monitor.storage_scan import arbol
 from monitor.storage_scan.escaner import ErrorEscaneo, Escaner, validar_carpeta
 from monitor.storage_scan.medidor import EscaneoCancelado, Progreso, medir
 from tests.test_informe import ConBaseTemporal
@@ -143,3 +144,36 @@ class PruebasApiAlmacenamiento(ConCarpetas):
         informe = cliente.get("/api/informes?secciones=almacenamiento,evolucion").get_json()
         self.assertEqual(informe["title"]["plantilla"], "personalizada")
         self.assertEqual(informe["secciones"][1]["noData"], "sin_comparacion")
+
+
+class PruebasArbol(ConCarpetas):
+    def test_lista_las_subcarpetas_y_si_se_pueden_desplegar(self):
+        (self.raiz / ".oculta").mkdir()
+        (self.raiz / "enlace").symlink_to(self.raiz / "a")
+        carpetas = arbol.subcarpetas(str(self.raiz))
+        self.assertEqual([(c["nombre"], c["hijas"]) for c in carpetas], [("a", True), ("b", False)])
+        self.assertEqual(carpetas[0]["ruta"], str(self.raiz / "a"))
+        con_ocultas = arbol.subcarpetas(str(self.raiz), ocultas=True)
+        self.assertEqual([c["nombre"] for c in con_ocultas], [".oculta", "a", "b"])
+
+    def test_rechaza_lo_que_no_es_una_carpeta(self):
+        for texto in ("", str(self.raiz / "suelto.bin"), str(self.raiz / "no-existe")):
+            with self.assertRaises(ErrorEscaneo):
+                arbol.subcarpetas(texto)
+
+    def test_en_la_demo_sale_del_escaneo_guardado(self):
+        self.escanear()
+        with abrir(self.ruta) as conexion:
+            raiz = arbol.raices("demo", conexion)[0]
+            carpetas = arbol.subcarpetas_guardadas(conexion, raiz)
+            self.assertEqual([(c["nombre"], c["hijas"]) for c in carpetas], [("a", True), ("b", False)])
+            self.assertEqual(arbol.subcarpetas_guardadas(conexion, f"{raiz}/a")[0]["nombre"], "dentro")
+            with self.assertRaises(ErrorEscaneo):
+                arbol.subcarpetas_guardadas(conexion, "/etc")
+
+    def test_api(self):
+        cliente = crear_app(self.ruta).test_client()
+        self.assertIn("raices", cliente.get("/api/escaneos").get_json())
+        respuesta = cliente.get("/api/arbol", query_string={"ruta": str(self.raiz)})
+        self.assertEqual([c["nombre"] for c in respuesta.get_json()["carpetas"]], ["a", "b"])
+        self.assertEqual(cliente.get("/api/arbol?ruta=/no/existe").status_code, 400)

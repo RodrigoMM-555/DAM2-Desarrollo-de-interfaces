@@ -253,6 +253,12 @@
           <h2 data-t="escaneo.titulo"></h2>
           <label><span data-t="escaneo.carpeta"></span>
             <input id="carpeta" type="text" spellcheck="false" autocomplete="off" aria-describedby="ayuda-escaneo"></label>
+          <div class="arbol">
+            <p id="titulo-arbol" class="titulo-arbol" data-t="arbol.titulo"></p>
+            <ul id="arbol" role="tree" aria-labelledby="titulo-arbol" aria-describedby="ayuda-arbol"></ul>
+            <p id="ayuda-arbol" class="ayuda" data-t="arbol.ayuda"></p>
+            <label class="casilla"><input id="ver-ocultas" type="checkbox"><span data-t="arbol.ocultas"></span></label>
+          </div>
           <p id="ayuda-escaneo" class="ayuda" data-t="escaneo.ayuda"></p>
           <button id="escanear" class="principal" data-t="escaneo.iniciar"></button>
         </form>

@@ -1,6 +1,7 @@
 // Pantalla «Almacenamiento»: escanear carpetas, explorarlas y comparar escaneos.
 
 import { cancelarEscaneo, iniciarEscaneo, leerCarpeta, leerEscaneos } from "./api.js";
+import { crearArbol } from "./arbolCarpetas.js";
 import { dibujarEnPantalla } from "./graficos.js";
 import { $, comparables, comun, crear, leerColoresPantalla, opcionesEscaneo, rellenarSelect } from "./interfaz.js";
 import { t } from "./textos.js";
@@ -51,14 +52,14 @@ async function seguirProgreso() {
 }
 
 async function cargarEscaneos({ elegirNuevo = false } = {}) {
-  const { escaneos, sugerida, progreso } = await leerEscaneos();
+  const { escaneos, sugerida, progreso, raices } = await leerEscaneos();
   comun.escaneos = escaneos;
   if (!$("carpeta").value) $("carpeta").value = sugerida;
   rellenarSelect($("elegir-escaneo"), opcionesEscaneo(escaneos));
   if (elegirNuevo && escaneos.length) $("elegir-escaneo").value = String(escaneos[0].id);
   alCambiarEscaneos();
   await cambiarEscaneo();
-  return progreso;
+  return { progreso, raices };
 }
 
 // ---------- Explorador ----------
@@ -160,6 +161,15 @@ export async function prepararAlmacenamiento({ alCambiar, crearInforme }) {
   $("crear-informe").addEventListener("click", () =>
     crearInforme($("elegir-escaneo").value, $("elegir-comparar").value));
 
-  const progreso = await cargarEscaneos();
+  // Árbol para elegir la carpeta: rellena el campo de texto, que sigue siendo editable.
+  const arbol = crearArbol($("arbol"), {
+    alElegir: (ruta) => { $("carpeta").value = ruta; },
+    alFallar: avisarError,
+  });
+  $("carpeta").addEventListener("input", () => arbol.marcar($("carpeta").value));
+  $("ver-ocultas").addEventListener("change", () => arbol.verOcultas($("ver-ocultas").checked));
+
+  const { progreso, raices } = await cargarEscaneos();
+  arbol.cargar(raices, $("carpeta").value);
   if (progreso.activo) seguirProgreso().catch(avisarError); // se recargó la página a medias
 }

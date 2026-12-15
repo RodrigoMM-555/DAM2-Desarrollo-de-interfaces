@@ -98,6 +98,7 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 - No sigue enlaces, no entra en otros discos y cuenta una sola vez los archivos con varios nombres.
 - Si no puede leer una carpeta, sigue con las demás y anota cuántas ha saltado.
 - Se guardan 4 niveles de carpetas (`PROFUNDIDAD_ESCANEO`). Lo más profundo se suma en el último nivel.
+- La carpeta se puede escribir o **elegir en un árbol**, que empieza en la carpeta personal y en `/`. Cada carpeta pide sus subcarpetas al servidor (`/api/arbol`) la primera vez que se despliega. Sigue el patrón *tree* de ARIA: una sola parada de tabulador, flechas para moverse, ← y → para plegar y desplegar, e Intro para elegir. En la demostración, el árbol sale del escaneo simulado y no enseña las carpetas reales.
 
 ## Estructura
 
@@ -108,7 +109,7 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 | `monitor/collector/lectura.py`, `procesos.py`, `sensores.py` | Lectura del equipo, de los procesos, y de la GPU y las temperaturas |
 | `monitor/collector/vigilante.py` | Compara las medidas con los objetivos y anota los eventos |
 | `monitor/collector/bloqueo.py` | Impide que graben dos a la vez |
-| `monitor/storage_scan/` | Medición de carpetas y control del escaneo |
+| `monitor/storage_scan/` | Medición de carpetas, control del escaneo y árbol para elegir la carpeta (`arbol.py`) |
 | `monitor/db/` | Esquema, conexión y todas las consultas SQL |
 | `monitor/reports/catalogo.py` | Qué secciones y plantillas hay |
 | `monitor/reports/filtros.py` | Validación de los parámetros del usuario |
@@ -127,6 +128,7 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 | `static/js/vistaMarcas.js` | Pantalla de marcas y objetivos |
 | `static/js/vistaInforme.js` | Pantalla de informes: filtros, vista previa, imprimir y exportar |
 | `static/js/vistaAlmacenamiento.js` | Pantalla de escaneos y explorador de carpetas |
+| `static/js/arbolCarpetas.js` | Árbol accesible para elegir qué carpeta escanear |
 | `static/js/interfaz.js` | Utilidades comunes de las pantallas |
 | `static/js/graficos.js` | Gráficos |
 | `static/js/renderers/pdf.js` | Modelo → PDF |
@@ -216,6 +218,7 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 
 - El servidor solo escucha en `127.0.0.1` y rechaza peticiones dirigidas a otros dominios.
 - Las consultas siempre llevan parámetros.
+- El árbol de carpetas solo devuelve nombres de carpetas: no lee archivos, no sigue enlaces y se salta `/proc`, `/sys`, `/dev` y `/run`. Como el resto de la API, solo responde en `127.0.0.1`.
 - `data/` está en `.gitignore`: los datos reales no se suben al repositorio.
 - Un informe de datos reales **incluye el nombre del equipo, los de los programas que usas, los de tus marcas y, si hay escaneos, los de tus carpetas**. *Anonimizar* quita el nombre del equipo, tu nombre de usuario y tu carpeta personal. Los nombres de programas y de marcas se quedan, porque sin ellos el informe no sirve: revisa las marcas antes de compartirlo.
 - Las librerías están en `static/vendor/`, no en un CDN, y la página no puede cargar nada de fuera (cabecera `Content-Security-Policy`). El HTML exportado tampoco: estilo y gráficos van dentro.

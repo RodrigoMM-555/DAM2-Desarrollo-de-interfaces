@@ -39,4 +39,5 @@ export const pedirInforme = (filtros) => pedir(`api/informes?${new URLSearchPara
 export const leerEscaneos = () => pedir("api/escaneos");
 export const iniciarEscaneo = (carpeta) => ordenar("api/escaneos/iniciar", { carpeta });
 export const cancelarEscaneo = () => ordenar("api/escaneos/cancelar");
+export const leerArbol = (filtros) => pedir(`api/arbol?${new URLSearchParams(filtros)}`);
 export const leerCarpeta = (filtros) => pedir(`api/carpetas?${new URLSearchParams(filtros)}`);

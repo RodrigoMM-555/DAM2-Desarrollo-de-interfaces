@@ -391,5 +391,8 @@
   "plantilla.ia": "Informe per a IA",
   "fichero.ia": "informe-ia",
   "app.idioma": "Idioma",
-  "app.temaOscuro": "Tema fosc"
+  "app.temaOscuro": "Tema fosc",
+  "arbol.titulo": "O tria-la ací",
+  "arbol.ayuda": "Prem una carpeta per a triar-la i obrir-la. Amb el teclat: fletxes per a moure't i Intro per a triar.",
+  "arbol.ocultas": "Mostrar carpetes ocultes"
 }

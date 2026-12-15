@@ -337,6 +337,52 @@ thead :focus-visible { outline-color: var(--amarillo); }
 .acciones button + button { margin-left: .75rem; }
 a.etiqueta { text-decoration: none; }
 
+/* Árbol para elegir qué escanear */
+.arbol { display: grid; gap: .4rem; }
+.titulo-arbol { font-weight: 700; }
+[role="tree"] {
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0;
+  padding: .35rem;
+  border: 1px solid var(--borde-control);
+  border-radius: .6rem;
+  background: var(--superficie-2);
+}
+[role="tree"], [role="group"] { list-style: none; }
+[role="group"] { margin: 0; padding-left: 1.1rem; }
+[role="treeitem"] { outline: none; } /* el foco se dibuja en la fila, no en todo el subárbol */
+[role="treeitem"] > .fila {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .2rem .4rem;
+  border-radius: .4rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .15s;
+}
+.fila:hover { background: var(--fila-hover); }
+[role="treeitem"]:focus-visible > .fila { outline: 3px solid var(--acento); outline-offset: -3px; }
+[role="treeitem"][aria-selected="true"] > .fila { background: var(--boton); color: var(--boton-texto); font-weight: 700; }
+/* Flecha: ▸ plegada, girada al desplegar; las hojas dejan su hueco para que todo quede alineado */
+.fila::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 0;
+  border: .3rem solid transparent;
+  border-left: .42rem solid currentColor;
+  border-right: 0;
+  visibility: hidden;
+  transition: transform .2s;
+}
+[aria-expanded] > .fila::before { visibility: visible; }
+[aria-expanded="true"] > .fila::before { transform: rotate(90deg); }
+[aria-busy="true"] > .fila { opacity: .6; cursor: progress; }
+[aria-expanded="false"] > [role="group"] { display: none; }
+[role="group"] { animation: aparecer .2s ease both; }
+
 /* Explorador de carpetas */
 .explorador { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .migas { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }

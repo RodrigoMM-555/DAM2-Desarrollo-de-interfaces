@@ -16,6 +16,7 @@ from monitor.db.conexion import abrir, crear_esquema
 from monitor.reports import modelo, panel, secciones_carpetas
 from monitor.reports.catalogo import PLANTILLAS, SECCIONES
 from monitor.reports.filtros import ErrorFiltro, elegir_escaneos, leer_intervalo, validar
+from monitor.storage_scan import arbol
 from monitor.storage_scan.escaner import ErrorEscaneo, Escaner
 
 
@@ -89,9 +90,20 @@ def crear_app(ruta_bd=config.BD_REAL, origen="real", recolector=None, escaner=No
     def listar_escaneos():
         with abrir(ruta_bd) as conexion:
             escaneos = consultas_disco.leer_escaneos(conexion)
+            raices = arbol.raices(origen, conexion)
         # En la demostración no se enseña la carpeta real del usuario.
         sugerida = "/home/demo" if origen == "demo" else os.path.expanduser("~")
-        return jsonify(escaneos=escaneos, progreso=escaner.estado(), sugerida=sugerida)
+        return jsonify(escaneos=escaneos, progreso=escaner.estado(), sugerida=sugerida, raices=raices)
+
+    @app.get("/api/arbol")
+    def arbol_de_carpetas():
+        """Subcarpetas de una carpeta, para elegir qué escanear sin escribir la ruta."""
+        ruta = request.args.get("ruta", "")
+        ocultas = request.args.get("ocultas") == "1"
+        if origen == "demo":
+            with abrir(ruta_bd) as conexion:
+                return jsonify(carpetas=arbol.subcarpetas_guardadas(conexion, ruta, ocultas))
+        return jsonify(carpetas=arbol.subcarpetas(ruta, ocultas))
 
     @app.post("/api/escaneos/<accion>")
     def controlar_escaneo(accion):
