@@ -9,6 +9,7 @@ const LETRA_PANTALLA = 14;
 const ANCHO_ESTRECHO = 420; // en un móvil, la leyenda va debajo
 const LARGO_NOMBRE = 30;
 const LARGO_NOMBRE_ESTRECHO = 16;
+const MS_TRANSICION = 600; // lo que tarda un valor en vivo en llegar a su cifra nueva
 const PASOS = [5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
 
 // ---------- Líneas ----------
@@ -55,6 +56,7 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
         pointHoverRadius: 5,
         pointRadius: serie.puntos.length === 1 ? 5 : 0,
         ...estilos[i],
+        ...(colores.pantalla ? estiloPantalla(estilos[i].borderColor) : {}),
       })),
     },
     options: {
@@ -98,6 +100,26 @@ function configurarLineas(grafico, { cabecera, formato, colores, letra }) {
   };
 }
 
+/** Solo en pantalla: curva suave y un degradado debajo de la línea. En el PDF la línea
+ *  va recta y sin relleno, que se imprime mejor. «monotone» no se pasa de los datos:
+ *  la curva nunca sube por encima de un pico real ni baja de cero. */
+function estiloPantalla(color) {
+  return {
+    borderWidth: 2.5,
+    tension: 0.35,
+    cubicInterpolationMode: "monotone",
+    fill: "origin",
+    backgroundColor: ({ chart }) => {
+      if (!chart.chartArea || !/^#[0-9a-f]{6}$/i.test(color)) return "transparent";
+      const { top, bottom } = chart.chartArea;
+      const degradado = chart.ctx.createLinearGradient(0, top, 0, bottom);
+      degradado.addColorStop(0, `${color}55`); // el sufijo es la opacidad en hexadecimal
+      degradado.addColorStop(1, `${color}00`);
+      return degradado;
+    },
+  };
+}
+
 // ---------- Sectores y barras ----------
 
 /** Recorta por el principio: en una ruta, lo que la distingue está al final. */
@@ -115,7 +137,7 @@ function configurarSectores(grafico, { formato, colores, letra, estrecho }) {
       labels: grafico.elementos.map(
         (e) => `${acortar(formato.texto(e.nombre))}: ${formato.porcentaje((100 * e.valor) / total)} %`,
       ),
-      datasets: [{ data: valores, backgroundColor: colores.sectores, borderColor: colores.blanco, borderWidth: 3 }],
+      datasets: [{ data: valores, backgroundColor: colores.sectores, borderColor: colores.blanco, borderWidth: 3, hoverOffset: colores.pantalla ? 10 : 0 }],
     },
     options: {
       plugins: {
@@ -139,7 +161,7 @@ function configurarBarras(grafico, { formato, colores, letra, estrecho }) {
         // Con diferencias, el color refuerza el signo: crecer es vino; encoger, petróleo.
         backgroundColor: grafico.elementos.map((e) =>
           grafico.clave === "cambios" && e.valor > 0 ? colores.secundario : colores.principal),
-        borderRadius: 4,
+        borderRadius: colores.pantalla ? 6 : 4,
         maxBarThickness: letra * 1.6,
       }],
     },
@@ -168,23 +190,70 @@ async function crearGrafico(lienzo, grafico, contexto, opciones) {
   Chart.defaults.font.family = "Ubuntu";
   const configuracion = CONFIGURADORES[grafico.forma](grafico, contexto);
   Object.assign(configuracion.options, { animation: false, ...opciones });
+  if (contexto.colores.pantalla) Object.assign(configuracion.options.plugins, { tooltip: { ...configuracion.options.plugins.tooltip, ...ESTILO_AVISO } });
   return new Chart(lienzo, configuracion);
 }
 
+/** Recuadro que aparece al pasar el ratón por el gráfico, a juego con la interfaz. */
+const ESTILO_AVISO = {
+  backgroundColor: "rgb(20 10 15 / .92)",
+  borderColor: "rgb(232 132 159 / .5)",
+  borderWidth: 1,
+  padding: 10,
+  cornerRadius: 8,
+  boxPadding: 4,
+};
+
 // ---------- Salidas ----------
 
-/** Gráfico interactivo. Devuelve el objeto Chart, que hay que destruir al cambiarlo. */
-export function dibujarEnPantalla(lienzo, grafico, contexto) {
+/** Gráfico interactivo. Devuelve el objeto Chart, que hay que destruir al cambiarlo.
+ *  Al aparecer se anima (los sectores giran, las barras crecen). */
+export function dibujarEnPantalla(lienzo, grafico, contexto, { animar = true } = {}) {
   return crearGrafico(lienzo, grafico, { ...contexto, letra: LETRA_PANTALLA, estrecho: lienzo.parentElement.clientWidth < ANCHO_ESTRECHO },
-    { responsive: true, maintainAspectRatio: false });
+    { responsive: true, maintainAspectRatio: false, animation: animar ? { duration: 700, easing: "easeOutQuart" } : false });
 }
 
-/** Cambia los datos sin crear el gráfico de nuevo, para la vista en vivo. */
-export function actualizarEnPantalla(dibujo, grafico, contexto) {
+/** Cambia los datos sin crear el gráfico de nuevo. Con `suave`, cada punto empieza
+ *  donde estaba y avanza hacia su valor nuevo en cada llamada a moverEjes. */
+export function actualizarEnPantalla(dibujo, grafico, contexto, { suave = false } = {}) {
   const { data, options } = CONFIGURADORES[grafico.forma](grafico, { ...contexto, letra: LETRA_PANTALLA });
-  dibujo.data.datasets.forEach((serie, i) => { serie.data = data.datasets[i].data; });
+  dibujo.data.datasets.forEach((serie, i) => {
+    const destino = data.datasets[i].data;
+    if (!suave) {
+      serie.data = destino;
+      delete serie.destino;
+      return;
+    }
+    const antes = new Map(serie.data.map((p) => [p.x, p.y]));
+    serie.origen = destino.map((p) => antes.get(p.x) ?? p.y); // un punto nuevo no viene de ningún sitio
+    serie.destino = destino;
+    serie.data = destino.map((p, j) => ({ x: p.x, y: serie.origen[j] }));
+  });
+  dibujo.cambio = performance.now();
   Object.assign(dibujo.options.scales.x, options.scales.x);
   dibujo.update("none");
+}
+
+/** Vista en vivo: se llama en cada fotograma. Corre el eje de tiempo hasta el momento
+ *  actual (los datos llegan cada 2 s, pero el gráfico avanza de forma continua) y
+ *  acerca cada punto a su valor nuevo, frenando al final (curva cúbica). */
+export function moverEjes(dibujos, desde, hasta, formato) {
+  const marcas = marcasDeTiempo(desde, hasta, formato.desfase(desde));
+  const ahora = performance.now();
+  for (const dibujo of dibujos) {
+    const avance = Math.min(1, (ahora - (dibujo.cambio ?? 0)) / MS_TRANSICION);
+    const frenado = 1 - (1 - avance) ** 3;
+    for (const serie of dibujo.data.datasets) {
+      if (!serie.destino) continue;
+      serie.data = serie.destino.map((p, i) => ({
+        x: p.x,
+        y: p.y === null ? null : serie.origen[i] + (p.y - serie.origen[i]) * frenado,
+      }));
+      if (avance === 1) delete serie.destino;
+    }
+    Object.assign(dibujo.options.scales.x, { min: desde, max: hasta, afterBuildTicks: (eje) => { eje.ticks = marcas; } });
+    dibujo.update("none");
+  }
 }
 
 /** Imágenes para el informe: un Map de cada gráfico del modelo a su PNG. */

@@ -390,5 +390,6 @@
   "filtros.anonimo.ayuda": "Quita el nombre del equipo, tu nombre de usuario y tus carpetas personales. Se aplica a todos los formatos.",
   "plantilla.ia": "Informe para IA",
   "fichero.ia": "informe-ia",
-  "app.idioma": "Idioma"
+  "app.idioma": "Idioma",
+  "app.temaOscuro": "Tema oscuro"
 }

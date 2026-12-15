@@ -390,5 +390,6 @@
   "filtros.anonimo.ayuda": "Lleva el nom de l'equip, el teu nom d'usuari i les teues carpetes personals. S'aplica a tots els formats.",
   "plantilla.ia": "Informe per a IA",
   "fichero.ia": "informe-ia",
-  "app.idioma": "Idioma"
+  "app.idioma": "Idioma",
+  "app.temaOscuro": "Tema fosc"
 }

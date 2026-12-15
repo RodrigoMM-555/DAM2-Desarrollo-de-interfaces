@@ -2,13 +2,14 @@
 
 import { cancelarEscaneo, iniciarEscaneo, leerCarpeta, leerEscaneos } from "./api.js";
 import { dibujarEnPantalla } from "./graficos.js";
-import { $, comparables, comun, crear, leerColores, opcionesEscaneo, rellenarSelect } from "./interfaz.js";
+import { $, comparables, comun, crear, leerColoresPantalla, opcionesEscaneo, rellenarSelect } from "./interfaz.js";
 import { t } from "./textos.js";
 
 const MS_ENTRE_PROGRESOS = 700;
 
 let dibujos = [];            // gráficos en pantalla: hay que destruirlos antes de repetirlos
 let alCambiarEscaneos = null; // avisa a la pantalla de informes
+let ultimoContenido = null;  // última carpeta abierta, para repintarla si cambia el tema
 
 const avisar = (texto) => { $("aviso-escaneo").textContent = texto; };
 const avisarError = (error) => avisar(t(`error.${error.codigo ?? "error_interno"}`));
@@ -130,10 +131,12 @@ function pintarTabla({ filas, bytes, anterior }) {
   $("sin-subcarpetas").hidden = filas.some((f) => f.ruta !== null);
 }
 
-async function pintarGraficos({ graficos }) {
+async function pintarGraficos(contenido) {
+  const { graficos } = contenido;
+  ultimoContenido = contenido;
   for (const dibujo of dibujos) dibujo.destroy();
   dibujos = [];
-  const contexto = { formato: comun.formato, colores: leerColores() };
+  const contexto = { formato: comun.formato, colores: leerColoresPantalla() };
   const figuras = graficos.map((grafico) => {
     const lienzo = crear("canvas", { role: "img", ariaLabel: t(`grafico.${grafico.clave}`) });
     const figura = crear("figure", {}, crear("figcaption", {}, t(`grafico.${grafico.clave}`)),
@@ -153,6 +156,7 @@ export async function prepararAlmacenamiento({ alCambiar, crearInforme }) {
   $("cancelar-escaneo").addEventListener("click", () => cancelarEscaneo().catch(avisarError));
   $("elegir-escaneo").addEventListener("change", cambiarEscaneo);
   $("elegir-comparar").addEventListener("change", () => abrirCarpeta(""));
+  document.addEventListener("cambiotema", () => { if (ultimoContenido) pintarGraficos(ultimoContenido); });
   $("crear-informe").addEventListener("click", () =>
     crearInforme($("elegir-escaneo").value, $("elegir-comparar").value));
 

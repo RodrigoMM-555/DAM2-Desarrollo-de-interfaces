@@ -390,5 +390,6 @@
   "filtros.anonimo.ayuda": "Removes the computer name, your user name and your personal folders. Applies to every format.",
   "plantilla.ia": "Report for AI",
   "fichero.ia": "ai-report",
-  "app.idioma": "Language"
+  "app.idioma": "Language",
+  "app.temaOscuro": "Dark theme"
 }

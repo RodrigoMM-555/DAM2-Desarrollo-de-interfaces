@@ -86,6 +86,12 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 - Una **marca** es un rato con nombre: «Empiezo a compilar» la abre y «Terminar» la cierra. Sirve de filtro en el histórico y en los informes. Solo puede haber una abierta.
 - Un **objetivo** es un límite («RAM > 85 %») o un proceso que se quiere seguir. Cada vez que se supera el límite se guarda un evento con su inicio, su fin y su máximo.
 
+### Aspecto
+
+- **Tema oscuro con vino** por defecto; el botón de la luna cambia al claro (los colores de siempre) y se recuerda. El tema solo afecta a la pantalla: el PDF y las exportaciones usan siempre los colores de marca (`marca.css`).
+- **Cambio de pantalla deslizado**: la pantalla nueva entra por el lado de su pestaña y la pastilla de la pestaña activa se desplaza. Lo hace el navegador con la View Transitions API; sin ella, o con «reducir movimiento» activado, cambia sin animación.
+- **Gráficos en vivo continuos**: los datos llegan cada 2 s, pero el eje de tiempo avanza en cada fotograma (`requestAnimationFrame`) y cada valor nuevo se alcanza poco a poco en 0,6 s. Las curvas son suaves (`monotone`, que no inventa picos) y llevan un degradado debajo, solo en pantalla.
+
 ### Escaneo de carpetas
 
 - Mide el espacio que ocupa cada archivo en el disco, como el comando `du`, y no abre ninguno.

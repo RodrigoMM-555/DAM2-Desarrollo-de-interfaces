@@ -16,17 +16,57 @@ const PANTALLAS = ["monitor", "marcas", "informe", "almacenamiento"];
 
 // ---------- Navegación: la pantalla va en la dirección (#/almacenamiento) ----------
 
+let pantallaActual = null;
+
 function mostrarPantalla() {
   if (location.hash && !location.hash.startsWith("#/")) return; // enlace interno de la página
   const pedida = location.hash.slice(2);
   const actual = PANTALLAS.includes(pedida) ? pedida : PANTALLAS[0];
-  for (const nombre of PANTALLAS) {
-    $(`vista-${nombre}`).hidden = nombre !== actual;
-    $(`nav-${nombre}`).ariaCurrent = nombre === actual ? "page" : null;
-  }
+  const cambiar = () => {
+    for (const nombre of PANTALLAS) {
+      $(`vista-${nombre}`).hidden = nombre !== actual;
+      $(`nav-${nombre}`).ariaCurrent = nombre === actual ? "page" : null;
+    }
+  };
+  deslizar(pantallaActual, actual, cambiar);
+  pantallaActual = actual;
   if (actual === "marcas") refrescarMarcas().catch(console.error);
   mostrarMonitor(actual === "monitor"); // solo pide datos mientras se ve
   document.title = `${t(`nav.${actual}`)} · ${t("app.titulo")}`;
+}
+
+/** La pantalla nueva entra por el lado de su pestaña: si está a la derecha de la
+ *  anterior, entra por la derecha. Lo anima el navegador (View Transitions); el CSS
+ *  elige el sentido con data-direccion. Sin soporte, o con movimiento reducido, cambia sin más. */
+function deslizar(anterior, nueva, cambiar) {
+  const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!anterior || anterior === nueva || !document.startViewTransition || sinMovimiento) return cambiar();
+  const adelante = PANTALLAS.indexOf(nueva) > PANTALLAS.indexOf(anterior);
+  document.documentElement.dataset.direccion = adelante ? "adelante" : "atras";
+  // Si se pulsa otra pestaña antes de acabar, el navegador salta a la nueva: no es un error.
+  document.startViewTransition(cambiar).ready.catch(() => {});
+}
+
+// ---------- Tema ----------
+
+/** temaInicial.js ya lo puso al cargar; aquí solo se cambia y se guarda.
+ *  Los gráficos de pantalla escuchan «cambiotema» para repintarse con los colores nuevos. */
+function prepararTema() {
+  const boton = $("boton-tema");
+  const pintarBoton = () => { boton.ariaPressed = document.documentElement.dataset.tema === "oscuro"; };
+  pintarBoton();
+  boton.addEventListener("click", () => {
+    const tema = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+    const aplicar = () => {
+      document.documentElement.dataset.tema = tema;
+      pintarBoton();
+      document.dispatchEvent(new Event("cambiotema"));
+    };
+    localStorage.setItem("monitor.tema", tema);
+    document.documentElement.dataset.direccion = "";
+    if (document.startViewTransition) document.startViewTransition(aplicar).ready.catch(() => {});
+    else aplicar();
+  });
 }
 
 // ---------- Recolector ----------
@@ -86,6 +126,7 @@ async function arrancar() {
   comun.idioma = idiomaInicial();
   await cargarTextos(comun.idioma);
   prepararIdioma();
+  prepararTema();
   traducirPagina();
   try {
     await actualizarEstado();

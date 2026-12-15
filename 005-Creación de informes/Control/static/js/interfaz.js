@@ -67,10 +67,12 @@ export function aplicarMarca(formulario) {
   formulario.hasta.value = aCampoFecha((marca.fin ?? Date.now() / 1000) + 59, comun.estado.zona);
 }
 
-/** Los colores salen de css/marca.css para no repetirlos aquí. */
+const leerVariable = (nombre) => getComputedStyle(document.documentElement).getPropertyValue(`--${nombre}`).trim();
+
+/** Los colores de marca salen de css/marca.css para no repetirlos aquí. Son los del
+ *  informe (PDF, HTML, Excel): no cambian con el tema de la pantalla. */
 export function leerColores() {
-  const estilo = getComputedStyle(document.documentElement);
-  const color = (nombre) => estilo.getPropertyValue(`--${nombre}`).trim();
+  const color = leerVariable;
   return {
     oscuro: color("petroleo-900"),
     principal: color("petroleo-700"),
@@ -81,5 +83,20 @@ export function leerColores() {
     linea: color("linea"),
     blanco: color("blanco"),
     sectores: color("sectores").split(",").map((c) => c.trim()),
+  };
+}
+
+/** Colores de los gráficos en pantalla: dependen del tema (css/estilo.css). */
+export function leerColoresPantalla() {
+  const color = leerVariable;
+  return {
+    ...leerColores(),
+    principal: color("graf-principal"),
+    secundario: color("graf-secundario"),
+    texto: color("graf-texto"),
+    linea: color("graf-linea"),
+    blanco: color("superficie-2"), // borde entre sectores: el fondo de la tarjeta
+    sectores: color("graf-sectores").split(",").map((c) => c.trim()),
+    pantalla: true,
   };
 }

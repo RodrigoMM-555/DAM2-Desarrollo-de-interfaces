@@ -1,8 +1,8 @@
 // Pantalla «Monitor»: los últimos minutos en vivo o un intervalo del histórico.
 
 import { leerHistorico, leerVivo } from "./api.js";
-import { actualizarEnPantalla, dibujarEnPantalla } from "./graficos.js";
-import { $, comun, crear, leerColores, ponerIntervalo } from "./interfaz.js";
+import { actualizarEnPantalla, dibujarEnPantalla, moverEjes } from "./graficos.js";
+import { $, comun, crear, leerColoresPantalla, ponerIntervalo } from "./interfaz.js";
 import { t } from "./textos.js";
 
 const MS_ENTRE_LECTURAS = 2000;
@@ -18,8 +18,11 @@ let proceso = "";         // proceso del que se enseña el aporte
 let procesos = [];        // última lista recibida
 let orden = { columna: "cpu_pct", sentido: -1 };
 let dibujos = new Map();  // clave del gráfico → { dibujo, figura }
+let ventana = null;       // { desde, hasta, llegada }: eje de la última lectura en vivo
+let fotograma = null;     // petición de requestAnimationFrame en curso
 
 const enVivo = () => formulario.modo.value === "vivo";
+const deslizando = () => visible && enVivo() && !pausado;
 const avisar = (texto) => {
   if ($("aviso-monitor").textContent !== texto) $("aviso-monitor").textContent = texto;
 };
@@ -40,10 +43,28 @@ async function actualizar() {
     avisar(t(`error.${error.codigo ?? "error_interno"}`));
     if (!error.codigo) console.error(error);
   }
-  if (visible && enVivo() && !pausado) {
+  if (deslizando()) {
     clearTimeout(temporizador);
     temporizador = setTimeout(actualizar, MS_ENTRE_LECTURAS);
   }
+}
+
+// ---------- Movimiento continuo en vivo ----------
+
+/** Entre lectura y lectura, el eje avanza con el reloj: el gráfico se desplaza poco a
+ *  poco en vez de dar un salto cada 2 s. Se para al pausar, al cambiar de modo o de
+ *  pantalla, y el navegador lo detiene solo si la pestaña no se ve. */
+function deslizarGraficos() {
+  fotograma = null;
+  if (!deslizando() || !ventana) return;
+  // Si una lectura se retrasa, el eje no sigue avanzando más allá de dos lecturas.
+  const avance = Math.min(performance.now() - ventana.llegada, 2 * MS_ENTRE_LECTURAS) / 1000;
+  moverEjes([...dibujos.values()].map((d) => d.dibujo), ventana.desde + avance, ventana.hasta + avance, comun.formato);
+  fotograma = requestAnimationFrame(deslizarGraficos);
+}
+
+function seguirDeslizando() {
+  if (!fotograma) fotograma = requestAnimationFrame(deslizarGraficos);
 }
 
 async function pintar(datos) {
@@ -57,6 +78,10 @@ async function pintar(datos) {
   $("cifras-monitor").replaceChildren(...datos.cifras.map(({ clave, tipo, valor }) =>
     crear("div", {}, crear("dt", {}, t(`cifra.${clave}`)), crear("dd", {}, formato[tipo](valor)))));
   await pintarGraficos(datos);
+  if (enVivo()) {
+    ventana = { desde, hasta, llegada: performance.now() };
+    seguirDeslizando();
+  }
   pintarNucleos(datos.nucleos);
   procesos = datos.procesos;
   pintarProcesos();
@@ -68,7 +93,7 @@ const tituloDe = (grafico) =>
   grafico.proceso ? t("grafico.aporteDe", { proceso: grafico.proceso }) : t(`grafico.${grafico.clave}`);
 
 async function pintarGraficos({ graficos, cabecera }) {
-  const contexto = { cabecera, formato: comun.formato, colores: leerColores() };
+  const contexto = { cabecera, formato: comun.formato, colores: leerColoresPantalla() };
   const claves = graficos.map((g) => g.clave + (g.proceso ?? ""));
 
   // Se quitan los que ya no están y se actualizan o crean los demás.
@@ -81,7 +106,7 @@ async function pintarGraficos({ graficos, cabecera }) {
   for (const [i, grafico] of graficos.entries()) {
     const existente = dibujos.get(claves[i]);
     if (existente) {
-      actualizarEnPantalla(existente.dibujo, grafico, contexto);
+      actualizarEnPantalla(existente.dibujo, grafico, contexto, { suave: deslizando() });
       continue;
     }
     const titulo = tituloDe(grafico);
@@ -92,18 +117,28 @@ async function pintarGraficos({ graficos, cabecera }) {
         { type: "button", className: "enlace", onclick: () => elegirProceso("") }, t("monitor.dejarDeSeguir")));
     }
     $("graficos-monitor").insertBefore(figura, $("graficos-monitor").children[i] ?? null);
-    dibujos.set(claves[i], { figura, dibujo: await dibujarEnPantalla(lienzo, grafico, contexto) });
+    // En vivo no se anima la entrada: el movimiento continuo la cortaría.
+    dibujos.set(claves[i], { figura, dibujo: await dibujarEnPantalla(lienzo, grafico, contexto, { animar: !enVivo() }) });
   }
 }
 
-/** Solo en vivo: el uso de cada núcleo no se guarda en la base. */
+/** Solo en vivo: el uso de cada núcleo no se guarda en la base. Los elementos se
+ *  reutilizan entre lecturas para que la barra se deslice (transición en el CSS) en vez
+ *  de rehacerse; el <meter> es lo que lee el lector de pantalla. */
 function pintarNucleos(nucleos) {
   $("bloque-nucleos").hidden = !nucleos;
-  $("nucleos").replaceChildren(...(nucleos ?? []).map((uso, i) => {
-    const texto = t("monitor.nucleo", { n: i + 1, uso: comun.formato.porcentaje_unidad(uso) });
-    return crear("li", {}, `${i + 1}: ${comun.formato.porcentaje_unidad(uso)}`,
-      crear("meter", { min: 0, max: 100, value: uso, ariaLabel: texto }));
-  }));
+  const lista = $("nucleos");
+  (nucleos ?? []).forEach((uso, i) => {
+    const conUnidad = comun.formato.porcentaje_unidad(uso);
+    const li = lista.children[i] ?? lista.appendChild(crear("li", {}, crear("span"),
+      crear("meter", { min: 0, max: 100 }), crear("div", { className: "uso", ariaHidden: "true" })));
+    const [texto, medidor, barra] = li.children;
+    texto.textContent = `${i + 1}: ${conUnidad}`;
+    medidor.value = uso;
+    medidor.ariaLabel = t("monitor.nucleo", { n: i + 1, uso: conUnidad });
+    barra.style.setProperty("--uso", uso);
+  });
+  while (lista.children.length > (nucleos?.length ?? 0)) lista.lastChild.remove();
 }
 
 // ---------- Tabla de procesos ----------
@@ -165,9 +200,14 @@ function cambiarModo() {
   $("controles-historico").hidden = enVivo();
   intervalo = { desde: formulario.desde.value, hasta: formulario.hasta.value, marca: formulario.marca.value };
   // Los dos modos tienen ejes distintos: se empieza con gráficos nuevos.
+  borrarGraficos();
+  actualizar();
+}
+
+function borrarGraficos() {
   for (const { dibujo, figura } of dibujos.values()) { dibujo.destroy(); figura.remove(); }
   dibujos = new Map();
-  actualizar();
+  ventana = null;
 }
 
 /** La llama la navegación: fuera de esta pantalla no se piden datos. */
@@ -195,4 +235,6 @@ export function prepararMonitor(actualizarEstado) {
     actualizar();
   });
   $("filtrar-procesos").addEventListener("input", pintarProcesos);
+  // Con otro tema, los gráficos se rehacen con sus colores.
+  document.addEventListener("cambiotema", () => { borrarGraficos(); actualizar(); });
 }

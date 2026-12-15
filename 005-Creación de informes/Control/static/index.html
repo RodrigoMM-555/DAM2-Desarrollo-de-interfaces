@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monitor del equipo</title>
   <link rel="icon" href="icono.svg">
+  <script src="js/temaInicial.js"></script>
   <link rel="stylesheet" href="css/marca.css">
   <link rel="stylesheet" href="css/estilo.css">
   <script src="vendor/chart.umd.min.js" defer></script>
@@ -33,6 +34,9 @@
         <option value="va" lang="ca">Valencià</option>
       </select>
     </label>
+    <button id="boton-tema" type="button" class="tema" aria-pressed="true">
+      <span class="icono-tema" aria-hidden="true"></span><span class="visualmente-oculto" data-t="app.temaOscuro"></span>
+    </button>
     <span id="estado-recolector" class="estado" role="status"></span>
     <button id="boton-recolector" type="button" hidden></button>
   </header>
