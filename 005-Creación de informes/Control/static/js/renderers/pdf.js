@@ -3,6 +3,9 @@
 // misma forma (datos, gráficos y tablas), el mismo código sirve para todas.
 
 import { t } from "../textos.js";
+import {
+  alcanceDe, datosDelEquipo, notasDe, notasDestacadas, rotuloGrupo, tituloDe, tituloDeSeccion,
+} from "./aplanar.js";
 
 const ANCHO_A4 = 842; // en horizontal, en puntos
 const MARGEN = 36;
@@ -33,20 +36,8 @@ export function crearDefinicion(modelo, { formato, imagenes, colores }) {
   };
 }
 
-const titulo = (modelo) => t(`plantilla.${modelo.title.plantilla}`);
-
-/** De qué datos habla el informe: el intervalo, el escaneo o los dos. */
-function alcance({ modelo, formato }) {
-  const { desde, hasta, tramo, marca, escaneo } = modelo.pageHeader;
-  const partes = [];
-  if (desde !== null) {
-    const escribir = tramo < 60 ? formato.fechaHoraSegundos : formato.fechaHora;
-    if (marca) partes.push(t("informe.marca", { nombre: marca }));
-    partes.push(t("informe.intervalo", { desde: escribir(desde), hasta: escribir(hasta) }));
-  }
-  if (escaneo) partes.push(t("informe.escaneo", { raiz: escaneo.raiz, fecha: formato.fechaHora(escaneo.fin) }));
-  return partes.join(" · ");
-}
+const titulo = tituloDe;
+const alcance = ({ modelo, formato }) => alcanceDe(modelo, formato);
 
 // ---------- pageHeader, pageFooter y title ----------
 
@@ -77,18 +68,17 @@ function bandaPageFooter({ modelo, formato, colores }) {
   });
 }
 
-// title: solo al principio del informe.
+// title: solo al principio del informe. La primera nota (datos simulados o
+// anonimizados) va destacada; las demás, en pequeño.
 function bandaTitle(contexto) {
   const { modelo, formato, colores } = contexto;
-  const { tramo, zona, escaneo } = modelo.pageHeader;
-  const notas = [];
-  if (tramo) notas.push(t("informe.zona", { zona, tramo: formato.duracion(tramo) }));
-  if (escaneo) notas.push(t("informe.tamanos"));
+  const notas = notasDe(modelo, formato);
+  const destacadas = notasDestacadas(modelo);
   return [
     { text: titulo(modelo), style: "titulo" },
     { text: alcance(contexto), fontSize: 11, margin: [0, 2, 0, 4] },
-    ...(modelo.title.origen === "demo" ? [{ text: t("informe.demo"), bold: true, color: colores.secundario }] : []),
-    { text: notas.join("\n"), fontSize: 8, color: colores.suave, margin: [0, 4, 0, 0] },
+    ...destacadas.map((text) => ({ text, bold: true, color: colores.secundario })),
+    { text: notas.filter((n) => !destacadas.includes(n)).join("\n"), fontSize: 8, color: colores.suave, margin: [0, 4, 0, 0] },
   ];
 }
 
@@ -108,25 +98,18 @@ function secciones(contexto) {
 }
 
 function portada({ modelo, formato }) {
-  const { equipo } = modelo.pageHeader;
-  if (!equipo) return [];
-  const dato = (clave, valor) => ({ text: [{ text: `${t(clave)}: `, bold: true }, valor] });
+  const datos = datosDelEquipo(modelo, formato);
+  if (!datos.length) return [];
+  const dato = ({ etiqueta, texto }) => ({ text: [{ text: `${etiqueta}: `, bold: true }, texto] });
   return [{
     margin: [0, 8, 0, 0],
     columnGap: SEPARACION,
-    columns: [
-      [dato("informe.equipo", equipo.nombre), dato("informe.sistema", equipo.sistema)],
-      [
-        dato("informe.procesador", t("informe.procesador.valor", equipo)),
-        dato("informe.memoria", formato.gigabytes(equipo.ram_bytes)),
-      ],
-    ],
+    columns: [datos.slice(0, 2).map(dato), datos.slice(2).map(dato)],
   }];
 }
 
 function pintarSeccion(seccion, salto, contexto) {
-  const nombre = seccion.titulo ? contexto.formato.texto(seccion.titulo) : t(`seccion.${seccion.clave}`);
-  const encabezado = { text: nombre, style: "seccion", ...salto };
+  const encabezado = { text: tituloDeSeccion(seccion, contexto.formato), style: "seccion", ...salto };
   if (seccion.noData) return [encabezado, { text: t(`seccionVacia.${seccion.noData}`), margin: [0, 4, 0, 0] }];
 
   const cortas = seccion.tablas.filter((tabla) => !tabla.summary);
@@ -254,13 +237,6 @@ function tablaPorGrupos(tabla, contexto) {
     ),
     construir(1, [cabeceraColumnas(columnas), filaAgregada("informe.total", tabla.summary, "total")]),
   ];
-}
-
-// groupHeader: una hora, un día o un nombre.
-function rotuloGrupo({ tipo, valor }, formato) {
-  if (tipo !== "hora") return formato[tipo](valor);
-  const hora = valor - (valor % 3600);
-  return `${formato.dia(hora)}, ${formato.hora(hora)}–${formato.hora(hora + 3600)}`;
 }
 
 const lineasFinas = (colores) => ({

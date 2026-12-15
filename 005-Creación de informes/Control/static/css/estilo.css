@@ -45,6 +45,8 @@ h2, .migas { overflow-wrap: anywhere; }
 .cabecera nav a { padding: .4rem .9rem; border-radius: .6rem; color: var(--blanco); text-decoration: none; }
 .cabecera nav a:hover { background: var(--petroleo-700); }
 .cabecera nav a[aria-current] { background: var(--blanco); color: var(--petroleo-900); font-weight: 700; }
+/* Mismo fondo que la cabecera: el texto blanco se lee y no compite con «Detener grabación». */
+.idioma select { width: auto; min-height: 2.25rem; padding: .2rem .5rem; background: var(--petroleo-900); color: var(--blanco); border-color: var(--blanco); }
 .estado { display: flex; align-items: center; gap: .5rem; }
 .estado::before {
   content: "";
@@ -142,6 +144,11 @@ button.ordenar:hover { background: none; }
 thead :focus-visible { outline-color: var(--amarillo); }
 [aria-sort="descending"] button::after { content: " ▼"; }
 [aria-sort="ascending"] button::after { content: " ▲"; }
+
+/* Exportar: formato y botón, juntos */
+.exportacion { display: flex; gap: .4rem; }
+.exportacion select { width: auto; }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Marcas y objetivos */
 .acciones { white-space: nowrap; }

@@ -7,6 +7,7 @@ export const $ = (id) => document.getElementById(id);
 
 /** Estado que comparten las pantallas. */
 export const comun = {
+  idioma: "es",            // clave de IDIOMAS en textos.js
   estado: null,            // última respuesta de /api/estado
   formato: crearFormato(), // números y fechas
   marcas: [],              // marcas guardadas, de la más nueva a la más antigua

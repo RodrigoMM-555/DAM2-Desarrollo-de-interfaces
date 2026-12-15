@@ -20,6 +20,7 @@ import time
 from monitor import config
 from monitor.db import consultas
 from monitor.reports import secciones_carpetas, secciones_objetivos, secciones_procesos, secciones_tiempo
+from monitor.reports.anonimizar import anonimizar
 from monitor.reports.catalogo import SECCIONES, plantilla_de
 
 
@@ -89,7 +90,8 @@ def construir(conexion, filtros, origen="real", ahora=None):
     cifras = secciones_tiempo.cifras(tramos) if tramos else []
     if filtros.escaneo:
         cifras += secciones_carpetas.cifras(filtros.escaneo, filtros.anterior)
-    return {**modelo, "secciones": secciones, "cifras": cifras}
+    completo = {**modelo, "secciones": secciones, "cifras": cifras}
+    return anonimizar(completo) if filtros.anonimo else completo
 
 
 def _sin_datos(clave, motivo):

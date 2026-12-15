@@ -6,8 +6,9 @@ import { dibujarImagenes } from "./graficos.js";
 import {
   $, comparables, comun, crear, leerColores, opcionesEscaneo, ponerIntervalo, rellenarSelect,
 } from "./interfaz.js";
+import { FORMATOS } from "./renderers/exportar.js";
 import { crearPdf } from "./renderers/pdf.js";
-import { t } from "./textos.js";
+import { IDIOMAS, t } from "./textos.js";
 
 const PERSONALIZADA = "personalizada";
 const formulario = $("filtros");
@@ -26,7 +27,7 @@ function mostrarPanel(nombre) {
   $("informe").setAttribute("aria-busy", cargando);
   $("generar").disabled = cargando;
   $("refrescar").disabled = cargando || !filtros;
-  $("imprimir").disabled = $("exportar").disabled = nombre !== "listo";
+  $("imprimir").disabled = $("exportar").disabled = $("formato-exportar").disabled = nombre !== "listo";
 }
 
 const avisar = (texto) => { $("aviso").textContent = texto; };
@@ -57,6 +58,7 @@ function crearCasillas() {
 export function aplicarPlantilla(clave) {
   const plantilla = catalogo.plantillas.find((p) => p.clave === clave);
   formulario.plantilla.value = clave;
+  if (clave === "ia") $("formato-exportar").value = "md"; // la plantilla está pensada para pegarla en un chat
   if (plantilla) for (const casilla of casillas()) casilla.checked = plantilla.secciones.includes(casilla.value);
   mostrarFiltrosNecesarios();
 }
@@ -122,7 +124,7 @@ function leerFiltros() {
   return {
     secciones: marcadas().join(),
     desde: desde.value, hasta: hasta.value, tramo: tramo.value,
-    marca: marca.value, proceso: proceso.value,
+    marca: marca.value, proceso: proceso.value, anonimo: formulario.anonimo.checked ? "1" : "",
     escaneo: escaneo.value, comparar: comparar.value,
   };
 }
@@ -145,7 +147,7 @@ async function mostrarInforme(modelo) {
   const { formato, estado } = comun;
   const colores = leerColores();
   const imagenes = await dibujarImagenes(modelo, formato, colores);
-  const opciones = { formato, imagenes, colores };
+  const opciones = { formato, imagenes, colores, idioma: IDIOMAS[comun.idioma] };
   const blob = await crearPdf(modelo, opciones).getBlob();
 
   if (informe) URL.revokeObjectURL(informe.url); // libera la memoria del PDF anterior
@@ -202,9 +204,23 @@ async function imprimir() {
   }
 }
 
-function exportar() {
-  crear("a", { href: informe.url, download: informe.fichero }).click();
-  avisar(t("vista.exportado", { fichero: informe.fichero }));
+/** El PDF ya está hecho (es la vista previa); los demás formatos se crean al pedirlos. */
+async function exportar() {
+  const clave = $("formato-exportar").value;
+  const { extension, crear: crearFichero } = FORMATOS[clave];
+  const fichero = informe.fichero.replace(/pdf$/, extension);
+  $("exportar").disabled = true;
+  try {
+    const url = clave === "pdf" ? informe.url : URL.createObjectURL(await crearFichero(informe.modelo, informe.opciones));
+    crear("a", { href: url, download: fichero }).click();
+    if (clave !== "pdf") setTimeout(() => URL.revokeObjectURL(url), 60_000); // da tiempo a que empiece la descarga
+    avisar(t("vista.exportado", { fichero }));
+  } catch (error) {
+    console.error(error);
+    avisar(t("error.exportar", { formato: t(`formato.${clave}`) }));
+  } finally {
+    $("exportar").disabled = false;
+  }
 }
 
 // ---------- Arranque ----------
@@ -237,6 +253,13 @@ export async function prepararInforme(actualizarEstado) {
     formulario.requestSubmit();
   });
   $("refrescar").addEventListener("click", generar);
+  // Anonimizar cambia el modelo: el informe en pantalla se vuelve a generar al momento.
+  formulario.anonimo.addEventListener("change", () => {
+    if (!filtros) return;
+    filtros.anonimo = formulario.anonimo.checked ? "1" : "";
+    generar();
+  });
+  rellenarSelect($("formato-exportar"), Object.keys(FORMATOS).map((clave) => [clave, t(`formato.${clave}`)]));
   $("imprimir").addEventListener("click", imprimir);
   $("exportar").addEventListener("click", exportar);
 }

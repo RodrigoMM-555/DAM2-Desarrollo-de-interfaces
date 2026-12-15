@@ -3,7 +3,7 @@
 import { leerEstado, ordenarRecolector } from "./api.js";
 import { crearFormato } from "./formato.js";
 import { $, comun } from "./interfaz.js";
-import { cargarTextos, t, traducirPagina } from "./textos.js";
+import { IDIOMAS, cargarTextos, guardarIdioma, idiomaInicial, t, traducirPagina } from "./textos.js";
 import { prepararAlmacenamiento } from "./vistaAlmacenamiento.js";
 import { prepararMarcas, refrescarMarcas } from "./vistaMarcas.js";
 import { mostrarMonitor, prepararMonitor } from "./vistaMonitor.js";
@@ -73,12 +73,23 @@ async function cambiarRecolector(evento) {
   }
 }
 
+/** Al cambiar de idioma se recarga la página: así todo, también lo ya pintado, sale en el nuevo. */
+function prepararIdioma() {
+  $("idioma").value = comun.idioma;
+  $("idioma").addEventListener("change", () => {
+    guardarIdioma($("idioma").value);
+    location.reload();
+  });
+}
+
 async function arrancar() {
-  await cargarTextos("es");
+  comun.idioma = idiomaInicial();
+  await cargarTextos(comun.idioma);
+  prepararIdioma();
   traducirPagina();
   try {
     await actualizarEstado();
-    comun.formato = crearFormato("es-ES", comun.estado.zona);
+    comun.formato = crearFormato(IDIOMAS[comun.idioma], comun.estado.zona);
     prepararMonitor(actualizarEstado);
     await prepararInforme(actualizarEstado);
     await prepararMarcas(abrirInforme);

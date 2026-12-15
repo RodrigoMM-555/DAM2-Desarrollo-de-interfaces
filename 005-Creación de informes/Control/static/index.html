@@ -25,6 +25,14 @@
     </nav>
     <span id="etiqueta-demo" class="etiqueta" data-t="app.demo" hidden></span>
     <a id="marca-cabecera" class="etiqueta" href="#/marcas" hidden></a>
+    <label class="idioma"><span class="visualmente-oculto" data-t="app.idioma"></span>
+      <select id="idioma">
+        <!-- Cada idioma se nombra en su propia lengua: así lo encuentra quien no entiende el actual -->
+        <option value="es" lang="es">Español</option>
+        <option value="en" lang="en">English</option>
+        <option value="va" lang="ca">Valencià</option>
+      </select>
+    </label>
     <span id="estado-recolector" class="estado" role="status"></span>
     <button id="boton-recolector" type="button" hidden></button>
   </header>
@@ -191,6 +199,11 @@
           <label id="campo-comparar"><span data-t="filtros.comparar"></span><select name="comparar"></select></label>
         </fieldset>
 
+        <div class="grupo">
+          <label class="casilla"><input type="checkbox" name="anonimo" aria-describedby="ayuda-anonimo"><span data-t="filtros.anonimo"></span></label>
+          <p id="ayuda-anonimo" class="ayuda" data-t="filtros.anonimo.ayuda"></p>
+        </div>
+
         <button id="generar" class="principal" data-t="accion.generar"></button>
       </form>
 
@@ -199,7 +212,11 @@
           <h2 id="titulo-vista" data-t="vista.titulo"></h2>
           <button id="refrescar" type="button" data-t="accion.refrescar" disabled></button>
           <button id="imprimir" type="button" data-t="accion.imprimir" disabled></button>
-          <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
+          <span class="exportacion">
+            <label for="formato-exportar" class="visualmente-oculto" data-t="exportar.formato"></label>
+            <select id="formato-exportar" disabled></select>
+            <button id="exportar" type="button" data-t="accion.exportar" disabled></button>
+          </span>
         </div>
         <p id="aviso" class="ayuda" role="status"></p>
 
