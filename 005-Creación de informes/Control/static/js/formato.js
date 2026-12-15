@@ -88,6 +88,8 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
     if (valor === undefined) return "";
     return valor === null && tipo !== "cambio" ? "–" : formato[tipo](valor);
   };
+  /** Fecha y hora locales en ISO («2026-12-14T16:50:05»), para las hojas de cálculo. */
+  formato.iso = (epoch) => aCampoFecha(epoch, zona, true);
   /** ¿El intervalo [desde, hasta) toca más de un día? Entonces hay que escribir el día. */
   formato.variosDias = (desde, hasta) => formato.diaCorto(desde) !== formato.diaCorto(hasta - 1);
   /** Segundos que hay que sumar a UTC para tener la hora local. */
@@ -99,10 +101,10 @@ export function crearFormato(idioma = "es-ES", zona = "Europe/Madrid") {
 }
 
 /** Epoch → "2026-12-14T10:05" en la zona indicada, para <input type="datetime-local">. */
-export function aCampoFecha(epoch, zona) {
+export function aCampoFecha(epoch, zona, conSegundos = false) {
   const partes = new Intl.DateTimeFormat("sv-SE", {
     timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", ...(conSegundos && { second: "2-digit" }),
   }).format(new Date(epoch * 1000)); // el formato sueco es "2026-12-14 10:05"
   return partes.replace(" ", "T");
 }
