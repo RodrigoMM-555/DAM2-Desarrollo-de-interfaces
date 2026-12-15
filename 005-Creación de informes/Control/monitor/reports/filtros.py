@@ -32,6 +32,7 @@ class Filtros:
     tramo: int | None = None
     marca: dict | None = None     # marca de la que sale el intervalo, si se filtra por una
     proceso: str | None = None    # proceso del informe de seguimiento
+    anonimo: bool = False         # quitar nombre del equipo, de usuario y carpetas personales
     escaneo: dict | None = None   # escaneo que se muestra
     anterior: dict | None = None  # escaneo con el que se compara
 
@@ -128,7 +129,7 @@ def _buscar(escaneos, identificador):
 
 def validar(conexion, parametros):
     """Convierte los parámetros de la URL en Filtros. Solo mira los que se van a usar."""
-    filtros = Filtros(validar_secciones(parametros.get("secciones")))
+    filtros = Filtros(validar_secciones(parametros.get("secciones")), anonimo=parametros.get("anonimo") == "1")
     seguir = necesita(filtros.secciones, "proceso")
     if seguir or necesita(filtros.secciones, "intervalo"):
         filtros.marca, filtros.desde, filtros.hasta, filtros.tramo = leer_intervalo(conexion, parametros)

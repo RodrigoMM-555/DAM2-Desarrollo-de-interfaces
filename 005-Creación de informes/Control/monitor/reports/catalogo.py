@@ -27,6 +27,10 @@ PLANTILLAS = {
     "sesion": ("portada", "resumen", "procesos", "detalle"),
     "incidente": ("portada", "resumen", "eventos", "procesos", "subinformes"),
     "proceso": ("portada", "seguimiento"),
+    # Pensada para pegarla en un chat de IA, exportada a Markdown o JSON: lo
+    # imprescindible para diagnosticar, sin tablas largas tramo a tramo: el resumen
+    # ya trae medias y picos (también de la GPU) y «eventos», las anomalías.
+    "ia": ("portada", "resumen", "eventos", "procesos", "marcas_objetivos"),
     "metricas": ("portada", "cpu", "ram", "red", "disco", "sensores"),
     "almacenamiento": ("portada", "almacenamiento", "evolucion"),
 }
