@@ -1,8 +1,8 @@
 # Monitor del equipo con informes
 
-Aplicación web **local** que registra el uso del ordenador (CPU, RAM, GPU, temperaturas, disco, red y procesos), mide en qué carpetas se gasta el espacio y genera, a partir de esos datos, informes que se pueden ver, imprimir y exportar a PDF. Es el control de la UD5, «Creación de informes», de Desarrollo de interfaces (2.º DAM).
+Aplicación web **local** que registra el uso del ordenador (CPU, RAM, GPU, temperaturas, disco, red y procesos), mide en qué carpetas se gasta el espacio y genera, a partir de esos datos, informes que se pueden ver, imprimir y exportar a PDF, Excel, CSV, HTML, JSON y Markdown, en español, inglés o valenciano. Es el control de la UD5, «Creación de informes», de Desarrollo de interfaces (2.º DAM).
 
-**Estado: Fase 3 terminada.** Hay vista en vivo, histórico, marcas, objetivos y cinco plantillas de informe. Lo pendiente está al final.
+**Estado: las cuatro fases están terminadas.** Hay vista en vivo, histórico, marcas, objetivos, seis plantillas de informe, seis formatos de exportación, anonimizado y tres idiomas.
 
 ## Instalar y arrancar
 
@@ -25,13 +25,15 @@ La GPU necesita una tarjeta NVIDIA y la biblioteca `nvidia-ml-py`, que es opcion
 |---|---|
 | `python -m monitor.collector` | Graba siempre, sin abrir la interfaz |
 | `python -m unittest` | Tests del modelo, la API, el recolector, los objetivos y el escaneo |
-| `node --test tests/renderizador.test.mjs` | Tests del formato y del PDF (solo si tienes Node) |
+| `node --test tests/*.mjs` | Tests del formato, del PDF, de las exportaciones y de los ficheros de idioma (solo si tienes Node) |
 
 ## Cómo funciona
 
 ```
-psutil → recolector → SQLite → consulta con filtro → modelo del informe (JSON) → pdfmake → PDF
-         (Python)              (SQL)                  (Python)                    (JavaScript)
+psutil → recolector → SQLite → consulta con filtro → modelo del informe (JSON) ─┬→ pdfmake → PDF
+         (Python)              (SQL)                  (Python)                     └→ aplanar ─┬→ ExcelJS → Excel
+                                                                                               └→ CSV, HTML, JSON, Markdown
+                                                                                     (JavaScript)
 ```
 
 1. El **recolector** toma una muestra cada 2 segundos y la guarda. Los procesos los mira cada 5 segundos.
@@ -40,7 +42,7 @@ psutil → recolector → SQLite → consulta con filtro → modelo del informe 
 3. El usuario elige una plantilla o marca las secciones, y después los filtros que esas secciones necesitan.
 4. La **API** valida los filtros y la base de datos devuelve solo lo pedido.
 5. Python construye el **modelo del informe**: un JSON organizado por bandas, con todos los cálculos hechos.
-6. JavaScript **da formato** al modelo: dibuja los gráficos con Chart.js y crea el PDF con pdfmake.
+6. JavaScript **da formato** al modelo en el idioma elegido: dibuja los gráficos con Chart.js y crea el PDF con pdfmake o el fichero del formato pedido.
 
 ### Secciones y plantillas
 
@@ -55,6 +57,28 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | Seguimiento de un proceso | Equipo y evolución de un proceso, con su parte del uso total |
 | Métricas por separado | Equipo, CPU, RAM, red, disco, GPU y temperaturas, cada una con su gráfico y su tabla |
 | Almacenamiento y evolución | Equipo, reparto por carpetas y cambios entre dos escaneos |
+| Informe para IA | Equipo (sistema, CPU, RAM, GPU), resumen con medias y picos, eventos (anomalías), procesos, objetivos y marcas. Se exporta a Markdown por defecto, para pegarlo en un chat |
+
+### Formatos de exportación
+
+Se elige el formato junto al botón *Exportar*. El fichero se llama con la plantilla, la fecha y la hora (`informe-sesion-2026-12-15_1508.xlsx`), así que dos exportaciones no se pisan.
+
+| Formato | Cómo es | Código |
+|---|---|---|
+| PDF | El más cuidado: bandas, gráficos, grupos que no se parten y «Página X de Y» | `renderers/pdf.js` |
+| Excel | Una hoja «Informe» y una por sección. Sin celdas fusionadas; números, fechas y duraciones de verdad, con su formato; filtro y, si la hoja tiene una sola tabla, fila de títulos fija | `renderers/excel.js` |
+| CSV | Todas las tablas en un fichero. Separador `;`, UTF-8 con BOM, CRLF. Columnas «Grupo» y «Fila» (detalle, subtotal o total) para poder filtrar | `renderers/csv.js` |
+| HTML | Una sola página con el estilo y los gráficos dentro. Al imprimir: A4 apaisado, cada sección en una página nueva y contador de páginas | `renderers/html.js` |
+| JSON | Filas con los nombres de las columnas como claves y números sin formato | `renderers/json.js` |
+| Markdown | Tablas simples y totales en negrita, para una nota o un chat | `renderers/markdown.js` |
+
+Todos salvo el PDF parten de `aplanar.js`, que convierte el modelo en tablas planas. Cada celda lleva su **texto** («1,5 MB»), para leerlo, y su **valor** (`1.5`), para calcular. Así cada formato solo decide cómo se escribe, no qué se escribe.
+
+Con **Anonimizar** marcado, el servidor sustituye el nombre del equipo por «equipo», el nombre de usuario por «usuario» y la carpeta personal (`/home/…`, `C:\Users\…`) por `~` en todo el modelo, así que afecta a todos los formatos. El informe lo indica en su cabecera (`anonimizar.py`).
+
+### Idiomas
+
+Español, inglés y valenciano, en el selector de la cabecera. Los textos están en `static/i18n/es.json`, `en.json` y `va.json`, con las mismas claves (un test lo comprueba). Los números y las fechas usan `Intl` con la configuración del idioma: `1.234,5` en español y valenciano, `1,234.5` en inglés. La elección se guarda en el navegador; la primera vez se toma la del navegador.
 
 ### Vista en vivo, marcas y objetivos
 
@@ -100,7 +124,12 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | `static/js/interfaz.js` | Utilidades comunes de las pantallas |
 | `static/js/graficos.js` | Gráficos |
 | `static/js/renderers/pdf.js` | Modelo → PDF |
-| `static/i18n/es.json` | Todos los textos |
+| `static/js/renderers/aplanar.js` | Modelo → tablas planas, para los demás formatos |
+| `static/js/renderers/excel.js`, `csv.js`, `html.js`, `json.js`, `markdown.js` | Un renderizador por formato |
+| `static/js/renderers/exportar.js` | Lista de formatos; carga ExcelJS solo la primera vez que hace falta |
+| `monitor/reports/anonimizar.py` | Quita del modelo el nombre del equipo, el de usuario y la carpeta personal |
+| `static/js/textos.js` | Carga el idioma y traduce la página |
+| `static/i18n/es.json`, `en.json`, `va.json` | Todos los textos, uno por idioma |
 | `static/css/marca.css` | Colores y fuente; también los usan los gráficos y el PDF |
 | `demo/simulador.py`, `generar_datos.py` | Datos simulados y creación de la base de demostración |
 
@@ -124,10 +153,12 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | `resetType="Group"` / `"Report"` | Un acumulador nuevo por grupo / uno para todo el informe | `calculos.py` |
 | Datos ordenados por la clave del grupo | `ORDER BY inicio`; `groupby` abre un grupo cada vez que cambia la clave | `consultas.py`, `calculos.py` |
 | Parámetros `$P{}` | `:desde`, `:hasta`, `:tramo`, `:nombre` (proceso) y `:escaneo` | `consultas*.py` |
-| `$R{}` y ficheros de recursos | `t("clave")` y `es.json` | `textos.js` |
+| `$R{}` y ficheros de recursos (`.properties` por idioma) | `t("clave")` con `es.json`, `en.json` y `va.json` | `textos.js` |
+| `REPORT_LOCALE` | Idioma elegido; números y fechas con `Intl` | `crearFormato` en `formato.js` |
 | JasperPrint (informe ya relleno) | Modelo JSON | `modelo.py` |
 | JasperViewer (informe incrustado) | PDF dentro de la página | `index.html`, `vistaInforme.js` |
 | Exportador (informe externo) | Descarga del PDF | `exportar` en `vistaInforme.js` |
+| `JRXlsxExporter`, `JRCsvExporter`, `HtmlExporter`, `JsonExporter` | Un renderizador por formato sobre el mismo modelo; ninguno convierte el PDF | `static/js/renderers/` |
 
 ## Criterios de la UD5
 
@@ -139,7 +170,16 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 | 4. Cálculos | Líneas numeradas, recuento de muestras y archivos, subtotales por hora, día, carpeta u objetivo y total general: `calculos.py` y los ficheros `secciones_*.py` |
 | 5. Gráficos | Líneas, sectores y barras, con los mismos datos que las tablas: `graficos.js` |
 | 6. Librería de informes | pdfmake |
-| 7. Integración | Vista previa, *Refrescar*, *Imprimir* y *Exportar PDF* desde la interfaz: `vistaInforme.js` |
+| 7. Integración | Vista previa, *Refrescar*, *Imprimir* y *Exportar* desde la interfaz: `vistaInforme.js` |
+
+| Mejora | Cómo se cumple |
+|---|---|
+| Varios informes y subinformes | Seis plantillas; el incidente lleva un subinforme por proceso |
+| Agrupaciones | Por hora, día, carpeta, objetivo y «crecen, encogen, iguales» |
+| Más formatos | Excel, CSV, HTML, JSON y Markdown, además del PDF |
+| Varios idiomas | Español, inglés y valenciano, en ficheros de idioma |
+| Mensaje sin datos | Por informe y por sección, con el intervalo que sí tiene datos |
+| Interfaz y accesibilidad | Teclado, foco visible, avisos con `role="status"`, contraste AA. axe-core no encuentra fallos WCAG A/AA en ninguna pantalla |
 
 ## Decisiones de diseño
 
@@ -159,6 +199,11 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 - **Superaciones seguidas son un solo evento** si entre ellas pasan 15 segundos o menos. Si no, una CPU que oscila alrededor del límite crearía un evento cada 2 segundos.
 - **El total de eventos no suma sus duraciones**, porque dos límites superados a la vez contarían dos veces el mismo rato.
 - **La GPU dormida no se toca.** En un portátil, leerla la despierta y gasta batería. Si está dormida se anota un 0; si está despierta pero sin trabajo, se lee cada 30 segundos.
+- **Excel, CSV, HTML, JSON y Markdown no salen del PDF**, sino del modelo. Convertir el PDF perdería los números (serían texto) y los grupos.
+- **Excel no lleva gráficos.** ExcelJS no los crea. Los datos de cada gráfico están en su tabla, y se puede insertar uno en Excel con dos clics.
+- **El CSV es un solo fichero** con todas las tablas, una detrás de otra. Varios CSV obligarían a descargar un ZIP.
+- **Una celda de CSV que empieza por `=`, `+`, `-` o `@` lleva un apóstrofo delante.** Si no, Excel la ejecutaría como fórmula, y un nombre de carpeta podría colar una.
+- **Se anonimiza en el servidor**, sobre el modelo: un formato nuevo no puede olvidarse de hacerlo.
 - **Flask** porque es síncrono, igual que SQLite, y basta para una aplicación local.
 
 ## Seguridad y privacidad
@@ -166,7 +211,8 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 - El servidor solo escucha en `127.0.0.1` y rechaza peticiones dirigidas a otros dominios.
 - Las consultas siempre llevan parámetros.
 - `data/` está en `.gitignore`: los datos reales no se suben al repositorio.
-- El PDF de datos reales **incluye el nombre del equipo, los de los programas que usas, los de tus marcas y, si hay escaneos, los de tus carpetas**. La opción de anonimizar llega en la Fase 4.
+- Un informe de datos reales **incluye el nombre del equipo, los de los programas que usas, los de tus marcas y, si hay escaneos, los de tus carpetas**. *Anonimizar* quita el nombre del equipo, tu nombre de usuario y tu carpeta personal. Los nombres de programas y de marcas se quedan, porque sin ellos el informe no sirve: revisa las marcas antes de compartirlo.
+- Las librerías están en `static/vendor/`, no en un CDN, y la página no puede cargar nada de fuera (cabecera `Content-Security-Policy`). El HTML exportado tampoco: estilo y gráficos van dentro.
 
 ## Límites conocidos
 
@@ -179,14 +225,16 @@ Una plantilla es solo una lista de secciones ya marcadas (`catalogo.py`):
 - La red y el disco solo cuentan dispositivos físicos, para no sumar dos veces una VPN o una partición.
 - El primer y el último tramo pueden estar incompletos; la columna «Muestras» lo indica.
 - En Windows no hay bloqueo entre recolectores.
+- Los datos simulados (sistema, procesador) están escritos en español y no se traducen: son datos, no textos de la aplicación.
+- El HTML exportado usa la fuente Ubuntu si está instalada; si no, la del sistema.
 
-## Próximas fases
+## Fases
 
 1. ~~Informe de sesión completo~~
 2. ~~Almacenamiento, selector de secciones y plantillas~~
 3. ~~Marcas, objetivos, procesos e informe de incidente; GPU y temperaturas~~
-4. Excel, CSV, HTML, JSON y Markdown; anonimizado; inglés y valenciano
+4. ~~Excel, CSV, HTML, JSON y Markdown; anonimizado; inglés y valenciano~~
 
 ## Licencias de terceros
 
-Chart.js 4.6.3 y pdfmake 0.3.16 (MIT) y la fuente Ubuntu (Ubuntu Font Licence). Los textos están en `static/vendor/`.
+Chart.js 4.6.3, pdfmake 0.3.16 y ExcelJS 4.4.0 (MIT) y la fuente Ubuntu (Ubuntu Font Licence). Los textos están en `static/vendor/`.
