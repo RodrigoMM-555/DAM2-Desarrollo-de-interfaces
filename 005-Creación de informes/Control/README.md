@@ -185,7 +185,7 @@ Español, inglés y valenciano, en el selector de la cabecera. Los textos están
 | Más formatos | Excel, CSV, HTML, JSON y Markdown, además del PDF |
 | Varios idiomas | Español, inglés y valenciano, en ficheros de idioma |
 | Mensaje sin datos | Por informe y por sección, con el intervalo que sí tiene datos |
-| Interfaz y accesibilidad | Teclado, foco visible, avisos con `role="status"`, contraste AA. axe-core no encuentra fallos WCAG A/AA en ninguna pantalla |
+| Interfaz y accesibilidad | Teclado, foco visible, avisos con `role="status"`, contraste AA. axe-core 4.14 no encuentra fallos WCAG 2.2 A/AA en ninguna pantalla, ni en el tema oscuro ni en el claro. El contraste de la cabecera (fondo degradado, que axe no puede medir) se calculó a mano en el punto más claro: 9,5:1 en el peor caso |
 
 ## Decisiones de diseño
 
