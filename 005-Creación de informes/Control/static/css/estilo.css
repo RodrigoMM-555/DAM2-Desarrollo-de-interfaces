@@ -7,7 +7,8 @@
 :root {
   color-scheme: dark;
   --fondo: #140a0f;
-  --fondo-luz: rgb(142 47 75 / .28); /* resplandor vino de la esquina */
+  --fondo-luz: rgb(142 47 75 / .28);    /* resplandor vino arriba a la derecha */
+  --fondo-luz-2: rgb(49 129 123 / .16); /* y petróleo abajo a la izquierda */
   --superficie: #20121a;
   --superficie-2: #2c1923;
   --borde: #432836;
@@ -20,7 +21,8 @@
   --boton: #8e2f4b;
   --boton-hover: #a83a5a;
   --boton-texto: #ffffff;
-  --cabecera: linear-gradient(110deg, #4a1526 0%, #2a0f1b 55%, #1b0c13 100%);
+  /* Vino y petróleo a partes iguales, en los dos temas. */
+  --cabecera: linear-gradient(110deg, #4a1526 0%, #2b1824 50%, #123a38 100%);
   --cabecera-texto: #ffffff;
   --pestana: #f4eaee;
   --pestana-texto: #5c1f33;
@@ -45,6 +47,7 @@
   color-scheme: light;
   --fondo: var(--menta-100);
   --fondo-luz: rgb(112 43 61 / .08);
+  --fondo-luz-2: rgb(49 129 123 / .1);
   --superficie: var(--blanco);
   --superficie-2: var(--menta-100);
   --borde: var(--linea);
@@ -56,7 +59,7 @@
   --acento-2: var(--petroleo-700);
   --boton: var(--petroleo-900);
   --boton-hover: var(--petroleo-700);
-  --cabecera: linear-gradient(110deg, var(--vino-900) 0%, var(--petroleo-900) 70%);
+  --cabecera: linear-gradient(110deg, var(--vino-900) 0%, var(--petroleo-900) 100%);
   --pestana: var(--blanco);
   --pestana-texto: var(--petroleo-900);
   --thead: var(--petroleo-900);
@@ -84,7 +87,10 @@ body {
   flex-direction: column;
   font: 1rem/1.5 var(--fuente);
   color: var(--texto);
-  background: radial-gradient(60rem 40rem at 100% 0%, var(--fondo-luz), transparent 70%) fixed, var(--fondo);
+  background:
+    radial-gradient(60rem 40rem at 100% 0%, var(--fondo-luz), transparent 70%) fixed,
+    radial-gradient(50rem 35rem at 0% 100%, var(--fondo-luz-2), transparent 70%) fixed,
+    var(--fondo);
   transition: background-color .3s, color .3s;
 }
 
@@ -260,6 +266,8 @@ main { flex: 1; display: flex; outline: none; view-transition-name: pantalla; }
 .lateral .grupo + .grupo, .lateral #elegir { padding-top: 1rem; border-top: 1px solid var(--borde); }
 .lateral label { display: grid; gap: .25rem; font-weight: 700; }
 .lateral fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+/* Intervalo del histórico del monitor: el mismo espacio entre controles que en el informe. */
+#controles-historico { display: grid; gap: .75rem; }
 .lateral legend { padding: 0 0 .25rem; font-weight: 700; }
 .casillas { display: grid; gap: .15rem; }
 .lateral .casilla { display: flex; align-items: center; gap: .5rem; min-height: 1.75rem; font-weight: 400; }
