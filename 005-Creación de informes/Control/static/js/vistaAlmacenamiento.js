@@ -29,9 +29,12 @@ async function escanear(evento) {
   }
 }
 
+// En la demostración no se escanea: el botón se queda desactivado desde el principio.
+const enDemo = () => comun.estado?.origen === "demo";
+
 function mostrarProgreso(activo) {
   $("progreso").hidden = !activo;
-  $("escanear").disabled = activo;
+  $("escanear").disabled = activo || enDemo();
 }
 
 /** Pregunta al servidor hasta que el escaneo termina. */
@@ -169,6 +172,10 @@ export async function prepararAlmacenamiento({ alCambiar, crearInforme }) {
   $("carpeta").addEventListener("input", () => arbol.marcar($("carpeta").value));
   $("ver-ocultas").addEventListener("change", () => arbol.verOcultas($("ver-ocultas").checked));
 
+  if (enDemo()) {
+    mostrarProgreso(false);
+    avisar(t("error.escaneo_en_demo"));
+  }
   const { progreso, raices } = await cargarEscaneos();
   arbol.cargar(raices, $("carpeta").value);
   if (progreso.activo) seguirProgreso().catch(avisarError); // se recargó la página a medias
