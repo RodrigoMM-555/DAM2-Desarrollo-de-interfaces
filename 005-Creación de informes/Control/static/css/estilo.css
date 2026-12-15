@@ -7,8 +7,9 @@
 :root {
   color-scheme: dark;
   --fondo: #140a0f;
-  --fondo-luz: rgb(142 47 75 / .28);    /* resplandor vino arriba a la derecha */
-  --fondo-luz-2: rgb(49 129 123 / .16); /* y petróleo abajo a la izquierda */
+  /* Fondo liso en el oscuro: sin resplandores (el claro sí los tiene). */
+  --fondo-luz: transparent;
+  --fondo-luz-2: transparent;
   --superficie: #20121a;
   --superficie-2: #2c1923;
   --borde: #432836;
