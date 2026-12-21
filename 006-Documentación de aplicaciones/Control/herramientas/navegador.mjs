@@ -12,6 +12,8 @@ const CANDIDATOS = [
   "/snap/bin/chromium",
 ].filter(Boolean);
 
+const SEGUNDOS_ARRANQUE = 45;
+
 export const esperar = (ms) => new Promise((seguir) => setTimeout(seguir, ms));
 
 /** Abre el navegador y devuelve una página para manejarla. */
@@ -25,13 +27,24 @@ export async function abrirNavegador({ ancho = 1366, alto = 768, puerto = 9334 }
     "about:blank",
   ], { stdio: "ignore" });
 
-  let paginas;
-  for (let intento = 0; intento < 50 && !paginas; intento++) {
-    try { paginas = await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json(); }
-    catch { await esperar(100); }
+  // El primer arranque en una máquina recién creada (GitHub Actions) puede pasar de 5 segundos.
+  const limite = Date.now() + SEGUNDOS_ARRANQUE * 1000;
+  let pagina;
+  while (!pagina && proceso.exitCode === null && Date.now() < limite) {
+    try {
+      const abiertas = await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json();
+      pagina = abiertas.find((p) => p.type === "page");
+    } catch { /* Todavía no escucha */ }
+    if (!pagina) await esperar(100);
   }
-  if (!paginas) { proceso.kill(); throw new Error(`Chrome no responde en el puerto ${puerto}`); }
-  const ws = new WebSocket(paginas.find((p) => p.type === "page").webSocketDebuggerUrl);
+  if (!pagina) {
+    const motivo = proceso.exitCode === null
+      ? `no responde en el puerto ${puerto} tras ${SEGUNDOS_ARRANQUE} s`
+      : `se ha cerrado al arrancar (código ${proceso.exitCode})`;
+    proceso.kill();
+    throw new Error(`Chrome ${motivo}: ${ejecutable}`);
+  }
+  const ws = new WebSocket(pagina.webSocketDebuggerUrl);
   await new Promise((listo) => ws.addEventListener("open", listo));
 
   let ultimo = 0;
