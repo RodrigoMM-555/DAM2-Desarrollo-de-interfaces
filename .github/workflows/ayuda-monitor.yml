@@ -1,0 +1,102 @@
+# Ayuda del Monitor del equipo (control de la UD6): comprobar, generar y publicar.
+#
+# Solo se ejecuta si cambia algo en «006-Documentación de aplicaciones/Control/» o este
+# fichero. En cada push y en cada pull request:
+#   1. pruebas de Python y de JavaScript;
+#   2. la ayuda con `mkdocs build --strict` (para si hay un enlace o un ancla rota);
+#   3. el PDF de la ayuda, desde la misma fuente;
+#   4. accesibilidad con axe-core (WCAG 2.2 AA) en la ayuda y en la aplicación.
+# Si todo pasa y es un push a main, publica site/ en GitHub Pages.
+#
+# Hace falta, una vez: Settings → Pages → Build and deployment → Source: «GitHub Actions».
+
+name: Ayuda del Monitor (UD6)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "006-Documentación de aplicaciones/Control/**"
+      - ".github/workflows/ayuda-monitor.yml"
+  pull_request:
+    paths:
+      - "006-Documentación de aplicaciones/Control/**"
+      - ".github/workflows/ayuda-monitor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una publicación cada vez; si llega otra, espera a que acabe la que está en marcha.
+concurrency:
+  group: pages-ayuda-monitor
+  cancel-in-progress: false
+
+env:
+  CARPETA: "006-Documentación de aplicaciones/Control"
+
+jobs:
+  generar:
+    name: Comprobar y generar la ayuda
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Aquí no se puede usar env.CARPETA: GitHub no lo admite en «defaults».
+        working-directory: "006-Documentación de aplicaciones/Control"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            ${{ env.CARPETA }}/requirements.txt
+            ${{ env.CARPETA }}/requirements-docs.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt -r requirements-docs.txt
+
+      - name: Pruebas de Python
+        run: python -m unittest
+
+      - name: Pruebas de JavaScript
+        run: node --test tests/*.mjs
+
+      - name: Generar la ayuda
+        run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
+      - name: Generar el PDF
+        run: node herramientas/pdf.mjs
+
+      - name: Accesibilidad (ayuda y aplicación)
+        run: |
+          npm install --no-save axe-core@4.14.1
+          python -m monitor --demo --puerto 8765 > demo.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8765/api/estado > /dev/null && break; sleep 1; done
+          APP=http://127.0.0.1:8765 node herramientas/accesibilidad.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.CARPETA }}/site
+
+  publicar:
+    name: Publicar en GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: generar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

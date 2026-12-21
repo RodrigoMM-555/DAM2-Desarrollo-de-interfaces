@@ -1,0 +1,172 @@
+# Ayuda y documentación del Monitor del equipo.
+# Fuente única: todo se escribe en Markdown dentro de docs/ y MkDocs genera
+# el sitio HTML (carpeta site/), que la aplicación sirve en /ayuda/.
+#
+#   mkdocs serve           → vista previa con recarga en http://127.0.0.1:8000
+#   mkdocs build --strict  → genera site/ y falla si hay un enlace roto
+
+site_name: Ayuda del Monitor del equipo
+site_description: Manual de usuario, guía de referencia, instalación, administración y tutoriales del Monitor del equipo.
+site_author: Rodrigo Menéndez Molina
+copyright: Monitor del equipo · Desarrollo de interfaces, 2.º DAM
+
+docs_dir: docs
+site_dir: site
+
+# Las páginas se generan como «pagina.html» y no como «pagina/index.html».
+# Así la ayuda funciona igual abierta desde la carpeta (file://), servida
+# por la aplicación en /ayuda/ o publicada en GitHub Pages.
+use_directory_urls: false
+
+theme:
+  name: material
+  language: es
+  # Nada externo: ni Google Fonts ni iconos de un CDN. La fuente es la
+  # misma que la de la aplicación (Ubuntu) si está instalada.
+  font: false
+  logo: assets/icono.svg
+  favicon: assets/icono.svg
+  palette:
+    # Claro y oscuro, como la aplicación. Los colores están en css/ayuda.css.
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Cambiar a tema oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Cambiar a tema claro
+  features:
+    - navigation.tabs          # una pestaña por bloque de la documentación
+    - navigation.sections
+    - navigation.indexes       # cada bloque tiene su página de entrada
+    - navigation.path          # migas de pan
+    - navigation.footer        # enlaces anterior / siguiente
+    - navigation.top           # botón «volver arriba»
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+
+extra_css:
+  - css/ayuda.css
+
+extra_javascript:
+  - js/tema-app.js     # dentro del panel de la aplicación, el mismo tema que ella
+  - js/codigo-enfocable.js  # el código que se desplaza se puede desplazar con el teclado
+
+extra:
+  # El plugin offline añade este script desde unpkg.com para que el buscador
+  # funcione desde file://. Se usa una copia local (iframe-worker 1.0.4, MIT)
+  # para que la ayuda no cargue nada de internet.
+  polyfills:
+    - assets/vendor/iframe-worker-shim.js
+
+plugins:
+  - search:
+      lang: es                 # separa y reduce las palabras como en español
+  # Referencia del código generada desde los docstrings de Python.
+  - mkdocstrings:
+      locale: es
+      custom_templates: plantillas-docs   # traducción al español de los rótulos
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            docstring_options:
+              returns_named_value: false   # «dict: texto» = tipo y descripción
+            show_source: true
+            show_root_heading: false     # el título ya lo pone la página
+            show_root_full_path: false
+            heading_level: 2
+            members_order: source
+            show_if_no_docstring: false
+            filters: ["!^_"]   # lo que empieza por _ es interno
+  # Hace que el buscador funcione también abriendo site/ desde la carpeta.
+  - offline
+  # mkdocstrings lo añadiría solo al final; se declara aquí para que print-site sea el último.
+  - autorefs
+  # Junta todas las páginas en una sola (print_page.html), con portada e índice, para
+  # sacar el PDF con herramientas/pdf.mjs. Tiene que ser el último plugin.
+  - print-site:
+      add_to_navigation: false
+      print_page_title: "Ayuda completa del Monitor del equipo"
+      add_cover_page: true
+      cover_page_template: plantillas-docs/portada-pdf.tpl
+      add_table_of_contents: true
+      toc_title: "Índice"
+      toc_depth: 2
+      enumerate_headings: true
+      enumerate_headings_depth: 2
+      add_full_urls: false
+      enumerate_figures: false
+      add_print_site_banner: false
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+      permalink_title: Enlace a este apartado
+  - admonition
+  - pymdownx.details
+  - pymdownx.keys              # teclas: ++f1++
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid        # diagramas (E-R, flujos) que Material dibuja
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+# Con --strict, un enlace a una página o a un apartado (#ancla) que no existe detiene la generación.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Inicio: index.md
+  - Empezar:
+      - Tutorial: tutorial.md
+      - Guía rápida: guia-rapida.md
+      - Preguntas frecuentes: faq.md
+      - Accesibilidad: accesibilidad.md
+  - Manual de usuario:
+      - manual/index.md
+      - Primeros pasos: manual/primeros-pasos.md
+      - Uso del equipo: manual/uso-del-equipo.md
+      - Marcas y objetivos: manual/marcas-y-objetivos.md
+      - Informes: manual/informes.md
+      - Almacenamiento: manual/almacenamiento.md
+      - Usar la ayuda: manual/ayuda.md
+  - Guía de referencia:
+      - referencia/index.md
+      - Cabecera: referencia/cabecera.md
+      - Monitor: referencia/monitor.md
+      - Marcas y objetivos: referencia/marcas.md
+      - Informe: referencia/informe.md
+      - Almacenamiento: referencia/almacenamiento.md
+  - Administración:
+      - admin/index.md
+      - Instalación: admin/instalacion.md
+      - Configuración: admin/configuracion.md
+      - Administración: admin/administracion.md
+      - Problemas frecuentes: admin/problemas.md
+  - Desarrolladores:
+      - Modelo de datos: datos/index.md
+      - Diccionario de datos: datos/diccionario.md
+      - Datos del navegador: datos/navegador.md
+      - API: api/index.md
+      - Referencia del código: codigo/index.md
+      - Cálculos del informe: codigo/calculos.md
+      - Tareas de administración: codigo/admin.md

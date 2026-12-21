@@ -1,0 +1,15 @@
+# Datos reales del equipo: nunca se publican (el repositorio es público)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.lock
+
+.venv/
+__pycache__/
+
+# Ayuda generada por MkDocs: se construye con «mkdocs build»
+site/
+
+# axe-core para herramientas/accesibilidad.mjs (npm install --no-save axe-core)
+node_modules/

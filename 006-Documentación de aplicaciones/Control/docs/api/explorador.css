@@ -1,0 +1,18 @@
+/* Barra propia encima de Swagger UI, con los colores de la ayuda. */
+body { margin: 0; font-family: system-ui, sans-serif; }
+.barra { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; padding: .75rem 1.25rem; background: #20544f;  /* petróleo-900, como la cabecera de la ayuda: 8,6:1 con el blanco */ color: #ffffff; }
+.barra a { color: #ffffff; font-weight: 700; }
+.barra a:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.barra p { margin: 0; }
+/* La barra de Swagger UI para cargar otra especificación no hace falta. */
+.swagger-ui .topbar { display: none; }
+
+/* Arreglos de accesibilidad sobre Swagger UI (axe-core, WCAG 2.2 AA).
+   El que no se puede arreglar desde fuera está en docs/accesibilidad.md. */
+.swagger-ui .info .title small { background: #555b66; }               /* «1.0»: 6,8:1 */
+.swagger-ui .info .title small.version-stamp { background: #3d6b0a; } /* «OAS 3.1»: 6,3:1 */
+.swagger-ui .opblock-summary-path a,
+.swagger-ui .opblock-summary-operation-id { display: inline-block; min-height: 24px; line-height: 24px; }  /* WCAG 2.5.8 */
+.swagger-ui .opblock.opblock-get .opblock-summary-method { background: #1d64b5; }   /* GET: 5,9:1 */
+.swagger-ui .opblock.opblock-post .opblock-summary-method { background: #1b7349; }  /* POST: 5,8:1 */
+.swagger-ui .info .url, .swagger-ui .info a { color: #1d5a9e; }                      /* 7,0:1 */

@@ -1,0 +1,686 @@
+# API del Monitor del equipo, en OpenAPI 3.1.
+#
+# Es la misma API que usa la interfaz. Se escribe a mano, pero no puede desfasarse del
+# código: tests/test_openapi.py comprueba que cada ruta de Flask está aquí (y al revés)
+# y que las respuestas de verdad traen los campos obligatorios que se describen.
+
+openapi: 3.1.0
+info:
+  title: API del Monitor del equipo
+  version: "1.0"
+  summary: Datos de uso del equipo, marcas, objetivos, informes y escaneos de carpetas.
+  description: |
+    API local en JSON que sirve la aplicación (`python -m monitor`). Solo responde en
+    `127.0.0.1` y no tiene usuarios ni contraseñas.
+
+    **Órdenes (POST):** hay que enviar la cabecera `X-Monitor: 1`. Una web externa no puede
+    añadirla, así que impide que otra página dé órdenes a la aplicación. Sin ella, la
+    respuesta es `403` con `{"error": "no_permitido"}`. Los datos van como formulario
+    (`application/x-www-form-urlencoded`).
+
+    **Fechas:** en las respuestas, segundos desde 1970 en UTC (epoch). En los parámetros,
+    la hora local del formulario, `AAAA-MM-DDTHH:MM`, en la zona de `config.NOMBRE_ZONA`.
+
+    **Errores:** siempre `{"error": "<código>"}`. El código es la clave del mensaje que
+    enseña la interfaz (`error.<código>` en `static/i18n/es.json`).
+servers:
+  # «/» es la dirección desde la que se ha abierto la especificación: desde la propia
+  # aplicación (/ayuda/api/), es ella, con el puerto que tenga.
+  - url: /
+    description: Esta aplicación
+  - url: http://127.0.0.1:{puerto}
+    description: La aplicación en este equipo, desde otro programa (Postman, un script…)
+    variables:
+      puerto:
+        default: "8765"
+        description: El de `--puerto`, si se cambió.
+
+tags:
+  - name: Estado
+    description: Qué hay grabado y quién graba.
+  - name: Monitor
+    description: Lo que enseña la pantalla Monitor.
+  - name: Marcas y objetivos
+  - name: Informes
+  - name: Almacenamiento
+    description: Escaneos de carpetas.
+
+paths:
+  /api/estado:
+    get:
+      tags: [Estado]
+      summary: Estado de la grabación y datos disponibles
+      operationId: leerEstado
+      responses:
+        "200":
+          description: Estado actual.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Estado" }
+              example:
+                origen: demo
+                recolector: interfaz
+                zona: Europe/Madrid
+                disponibles: { muestras: 32405, primera: 1797544050, ultima: 1797630461 }
+
+  /api/recolector/{accion}:
+    post:
+      tags: [Estado]
+      summary: Iniciar o detener la grabación de la interfaz
+      operationId: controlarRecolector
+      parameters:
+        - $ref: "#/components/parameters/CabeceraMonitor"
+        - name: accion
+          in: path
+          required: true
+          schema: { type: string, enum: [iniciar, detener] }
+      responses:
+        "200":
+          description: Orden hecha.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recolector]
+                properties:
+                  recolector: { $ref: "#/components/schemas/EstadoRecolector" }
+        "403": { $ref: "#/components/responses/NoPermitido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: Ya graba el grabador independiente (`otro_recolector`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/vivo:
+    get:
+      tags: [Monitor]
+      summary: Últimos minutos, núcleos y procesos al momento
+      description: |
+        Las cifras y gráficas salen de lo grabado en los últimos `config.MINUTOS_EN_VIVO`
+        minutos. Los procesos y los núcleos se leen al momento, aunque no se grabe.
+      operationId: leerEnVivo
+      parameters:
+        - $ref: "#/components/parameters/Proceso"
+      responses:
+        "200":
+          description: Panel en vivo.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Panel"
+                  - type: object
+                    required: [nucleos, procesos]
+                    properties:
+                      nucleos:
+                        type: array
+                        description: Uso de cada núcleo, en %.
+                        items: { type: number }
+                      procesos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Proceso" }
+
+  /api/historico:
+    get:
+      tags: [Monitor]
+      summary: Un intervalo ya grabado
+      operationId: leerHistorico
+      parameters:
+        - $ref: "#/components/parameters/Desde"
+        - $ref: "#/components/parameters/Hasta"
+        - $ref: "#/components/parameters/Tramo"
+        - $ref: "#/components/parameters/Marca"
+        - $ref: "#/components/parameters/Proceso"
+      responses:
+        "200":
+          description: Panel del intervalo y los procesos que más gastaron en él.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Panel"
+                  - type: object
+                    required: [procesos]
+                    properties:
+                      procesos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Proceso" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+
+  /api/objetivos:
+    get:
+      tags: [Marcas y objetivos]
+      summary: Marcas, objetivos y nombres de procesos conocidos
+      operationId: listarObjetivos
+      responses:
+        "200":
+          description: Todo lo de la pantalla Marcas y objetivos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarcasYObjetivos" }
+
+  /api/marcas/{accion}:
+    post:
+      tags: [Marcas y objetivos]
+      summary: Empezar, terminar o borrar una marca
+      description: |
+        - `abrir`: empieza una marca con `nombre`. Solo puede haber una abierta (`marca_abierta`).
+        - `cerrar`: termina la marca abierta.
+        - `borrar`: borra la marca `id`.
+      operationId: controlarMarca
+      parameters:
+        - $ref: "#/components/parameters/CabeceraMonitor"
+        - name: accion
+          in: path
+          required: true
+          schema: { type: string, enum: [abrir, cerrar, borrar] }
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                nombre:
+                  type: string
+                  description: Para `abrir`. Se cortan los espacios de sobra y lo que pase de 60 caracteres.
+                  examples: [Compilar el proyecto]
+                id: { type: integer, description: Para `borrar`. }
+      responses:
+        "200":
+          description: Orden hecha. Devuelve la lista actualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarcasYObjetivos" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+        "403": { $ref: "#/components/responses/NoPermitido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/objetivos/{accion}:
+    post:
+      tags: [Marcas y objetivos]
+      summary: Crear o borrar un objetivo
+      operationId: controlarObjetivo
+      parameters:
+        - $ref: "#/components/parameters/CabeceraMonitor"
+        - name: accion
+          in: path
+          required: true
+          schema: { type: string, enum: [crear, borrar] }
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                metrica: { $ref: "#/components/schemas/Metrica" }
+                limite:
+                  type: number
+                  description: Mayor que 0 y menor que 100 (110 para `temp_cpu`). Opcional con `proceso`.
+                proceso: { type: string, description: Solo con `metrica=proceso`. }
+                id: { type: integer, description: Para `borrar`. }
+            example: { metrica: cpu, limite: 90 }
+      responses:
+        "200":
+          description: Orden hecha. Devuelve la lista actualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarcasYObjetivos" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+        "403": { $ref: "#/components/responses/NoPermitido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/plantillas:
+    get:
+      tags: [Informes]
+      summary: Secciones y plantillas de informe
+      operationId: listarPlantillas
+      responses:
+        "200":
+          description: Catálogo, en el orden en que salen en el informe.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secciones, plantillas]
+                properties:
+                  secciones:
+                    type: array
+                    items:
+                      type: object
+                      required: [clave]
+                      properties:
+                        clave: { type: string, examples: [resumen] }
+                        necesita:
+                          type: [string, "null"]
+                          description: Qué filtro usa la sección (intervalo, proceso, escaneo o comparacion).
+                  plantillas:
+                    type: array
+                    items:
+                      type: object
+                      required: [clave, secciones]
+                      properties:
+                        clave: { type: string, examples: [incidente] }
+                        secciones: { type: array, items: { type: string } }
+
+  /api/informes:
+    get:
+      tags: [Informes]
+      summary: Modelo de un informe
+      description: |
+        Devuelve los datos del informe, no el fichero: el PDF, el Excel y los demás
+        formatos se generan en el navegador a partir de este modelo.
+        Solo se tienen en cuenta los filtros que usan las secciones pedidas.
+      operationId: construirInforme
+      parameters:
+        - name: secciones
+          in: query
+          required: true
+          description: Claves de `/api/plantillas` separadas por comas. Hace falta al menos una además de `portada`.
+          schema: { type: string }
+          example: portada,resumen,eventos
+        - $ref: "#/components/parameters/Desde"
+        - $ref: "#/components/parameters/Hasta"
+        - $ref: "#/components/parameters/Tramo"
+        - $ref: "#/components/parameters/Marca"
+        - $ref: "#/components/parameters/Proceso"
+        - $ref: "#/components/parameters/Escaneo"
+        - $ref: "#/components/parameters/Comparar"
+        - name: anonimo
+          in: query
+          description: "`1` quita el nombre del equipo, de usuario y las carpetas personales."
+          schema: { type: string, enum: ["1"] }
+      responses:
+        "200":
+          description: Modelo del informe.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Informe" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+
+  /api/escaneos:
+    get:
+      tags: [Almacenamiento]
+      summary: Escaneos guardados y progreso del actual
+      operationId: listarEscaneos
+      responses:
+        "200":
+          description: Escaneos, del más nuevo al más antiguo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [escaneos, progreso, sugerida, raices]
+                properties:
+                  escaneos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Escaneo" }
+                  progreso: { $ref: "#/components/schemas/Progreso" }
+                  sugerida: { type: string, description: Carpeta que se propone escanear (la personal). }
+                  raices: { type: array, items: { type: string }, description: Carpetas de partida del árbol. }
+
+  /api/escaneos/{accion}:
+    post:
+      tags: [Almacenamiento]
+      summary: Empezar o cancelar un escaneo
+      description: En modo demostración se rechaza con `409` (`escaneo_en_demo`).
+      operationId: controlarEscaneo
+      parameters:
+        - $ref: "#/components/parameters/CabeceraMonitor"
+        - name: accion
+          in: path
+          required: true
+          schema: { type: string, enum: [iniciar, cancelar] }
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                carpeta: { type: string, description: Ruta completa. Para `iniciar`., examples: [/home/usuario] }
+      responses:
+        "200":
+          description: Orden hecha. El escaneo sigue en segundo plano; su avance, en `/api/escaneos`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [progreso]
+                properties:
+                  progreso: { $ref: "#/components/schemas/Progreso" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+        "403": { $ref: "#/components/responses/NoPermitido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: Modo demostración (`escaneo_en_demo`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/arbol:
+    get:
+      tags: [Almacenamiento]
+      summary: Subcarpetas de una carpeta, para elegir qué escanear
+      operationId: leerArbol
+      parameters:
+        - name: ruta
+          in: query
+          required: true
+          schema: { type: string }
+          example: /home/demo
+        - name: ocultas
+          in: query
+          description: "`1` incluye las carpetas que empiezan por punto."
+          schema: { type: string, enum: ["1"] }
+      responses:
+        "200":
+          description: Subcarpetas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [carpetas]
+                properties:
+                  carpetas:
+                    type: array
+                    items:
+                      type: object
+                      required: [nombre, ruta, hijas]
+                      properties:
+                        nombre: { type: string }
+                        ruta: { type: string }
+                        hijas: { type: boolean, description: Si tiene subcarpetas. }
+
+  /api/carpetas:
+    get:
+      tags: [Almacenamiento]
+      summary: Una carpeta de un escaneo, con sus subcarpetas
+      operationId: explorarCarpeta
+      parameters:
+        - $ref: "#/components/parameters/Escaneo"
+        - $ref: "#/components/parameters/Comparar"
+        - name: ruta
+          in: query
+          description: Relativa a la raíz del escaneo; vacía es la raíz.
+          schema: { type: string, default: "" }
+      responses:
+        "200":
+          description: Contenido de la carpeta.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Carpeta" }
+        "400": { $ref: "#/components/responses/FiltroNoValido" }
+        "404":
+          description: No hay escaneos o esa carpeta no está guardada (`carpeta_no_guardada`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+components:
+  parameters:
+    CabeceraMonitor:
+      name: X-Monitor
+      in: header
+      required: true
+      description: Tiene que valer `1`. Ver la descripción general. En el explorador ya viene puesto.
+      schema: { type: string, const: "1", default: "1" }
+    Desde:
+      name: desde
+      in: query
+      description: Inicio, incluido, en hora local. Obligatorio si no se da `marca`.
+      schema: { type: string, examples: ["2026-12-18T20:00"] }
+    Hasta:
+      name: hasta
+      in: query
+      description: Fin, sin incluir, en hora local. Obligatorio si no se da `marca`.
+      schema: { type: string, examples: ["2026-12-18T21:00"] }
+    Tramo:
+      name: tramo
+      in: query
+      description: Segundos que resume cada línea. `auto` lo elige según el intervalo. Como mucho, 1000 líneas.
+      schema: { type: string, enum: [auto, "10", "60", "300", "900", "3600"], default: auto }
+    Marca:
+      name: marca
+      in: query
+      description: Id de una marca. Si se da, manda sobre `desde` y `hasta`.
+      schema: { type: integer }
+    Proceso:
+      name: proceso
+      in: query
+      description: Nombre de un proceso, como sale en la tabla de procesos.
+      schema: { type: string, examples: [firefox] }
+    Escaneo:
+      name: escaneo
+      in: query
+      description: Id del escaneo. Por defecto, el más reciente.
+      schema: { type: integer }
+    Comparar:
+      name: comparar
+      in: query
+      description: Id de otro escaneo de la misma carpeta con el que comparar.
+      schema: { type: integer }
+
+  responses:
+    FiltroNoValido:
+      description: Algún dato no vale. El código dice cuál.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: intervalo_invertido }
+    NoPermitido:
+      description: "Falta la cabecera `X-Monitor: 1`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: no_permitido }
+    NoEncontrado:
+      description: La acción no existe.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: no_encontrado }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [no_permitido, no_encontrado, error_interno, otro_recolector, escaneo_en_demo,
+                 carpeta_no_guardada, carpeta_del_sistema, carpeta_no_existe, carpeta_sin_permiso,
+                 escaneo_en_curso, demasiadas_lineas, demasiados_objetivos, escaneo_no_encontrado,
+                 escaneos_distintos, falta_nombre, falta_proceso, fecha_no_valida, intervalo_invertido,
+                 limite_no_valido, marca_abierta, marca_no_encontrada, metrica_no_valida,
+                 objetivo_repetido, seccion_no_valida, sin_secciones, tramo_no_valido]
+
+    Epoch:
+      type: integer
+      description: Segundos desde 1970, UTC.
+      examples: [1797630461]
+
+    EstadoRecolector:
+      type: string
+      enum: [interfaz, independiente, parado]
+      description: "`interfaz`: graba la aplicación; `independiente`: graba `python -m monitor.collector`; `parado`: nadie."
+
+    Estado:
+      type: object
+      required: [origen, recolector, disponibles, zona]
+      properties:
+        origen: { type: string, enum: [real, demo] }
+        recolector: { $ref: "#/components/schemas/EstadoRecolector" }
+        zona: { type: string, description: Zona horaria de los informes., examples: [Europe/Madrid] }
+        disponibles:
+          type: object
+          required: [muestras]
+          properties:
+            muestras: { type: integer }
+            primera: { oneOf: [{ $ref: "#/components/schemas/Epoch" }, { type: "null" }] }
+            ultima: { oneOf: [{ $ref: "#/components/schemas/Epoch" }, { type: "null" }] }
+
+    Cifra:
+      type: object
+      required: [clave, tipo, valor]
+      properties:
+        clave: { type: string, examples: [cpu_media] }
+        tipo: { type: string, description: Cómo se escribe (porcentaje, bytes, velocidad…). }
+        valor: { type: [number, "null"] }
+
+    Grafico:
+      type: object
+      required: [clave, tipo, forma]
+      description: Datos de una gráfica, listos para Chart.js.
+      properties:
+        clave: { type: string }
+        tipo: { type: string }
+        forma: { type: string }
+        series: { type: array, items: { type: object } }
+
+    Panel:
+      type: object
+      required: [cabecera, cifras, graficos]
+      properties:
+        cabecera:
+          type: object
+          required: [desde, hasta, tramo]
+          properties:
+            desde: { $ref: "#/components/schemas/Epoch" }
+            hasta: { $ref: "#/components/schemas/Epoch" }
+            tramo: { type: integer, description: Segundos de cada punto. }
+        cifras: { type: array, items: { $ref: "#/components/schemas/Cifra" } }
+        graficos: { type: array, items: { $ref: "#/components/schemas/Grafico" } }
+
+    Proceso:
+      type: object
+      required: [nombre, cpu_pct, ram_bytes, instancias]
+      properties:
+        nombre: { type: string, examples: [firefox] }
+        cpu_pct: { type: number, description: "% de todo el procesador (100 = todos los núcleos)." }
+        ram_bytes: { type: number }
+        instancias: { type: integer, description: Procesos con ese nombre. }
+
+    Metrica:
+      type: string
+      enum: [cpu, ram, gpu, temp_cpu, proceso]
+
+    Marca:
+      type: object
+      required: [id, nombre, inicio, fin]
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        inicio: { $ref: "#/components/schemas/Epoch" }
+        fin: { oneOf: [{ $ref: "#/components/schemas/Epoch" }, { type: "null" }], description: "`null` mientras está en curso." }
+
+    Objetivo:
+      type: object
+      required: [id, metrica, proceso, limite, creado, eventos, ultimo]
+      properties:
+        id: { type: integer }
+        metrica: { $ref: "#/components/schemas/Metrica" }
+        proceso: { type: [string, "null"] }
+        limite: { type: [number, "null"], description: "`null`: solo se sigue el proceso." }
+        creado: { $ref: "#/components/schemas/Epoch" }
+        eventos: { type: integer, description: Veces que se ha superado. }
+        ultimo: { oneOf: [{ $ref: "#/components/schemas/Epoch" }, { type: "null" }] }
+
+    MarcasYObjetivos:
+      type: object
+      required: [marcas, objetivos, procesos]
+      properties:
+        marcas: { type: array, items: { $ref: "#/components/schemas/Marca" } }
+        objetivos: { type: array, items: { $ref: "#/components/schemas/Objetivo" } }
+        procesos: { type: array, items: { type: string }, description: Nombres grabados, para autocompletar. }
+
+    Informe:
+      type: object
+      required: [title, pageHeader, pageFooter]
+      description: |
+        Las partes del informe con los nombres clásicos de un generador de informes.
+        Si hay datos, trae `cifras` y `secciones`; si no, solo `noData`, que dice qué falta.
+      properties:
+        title:
+          type: object
+          required: [plantilla, origen]
+          properties:
+            plantilla: { type: string, examples: [incidente] }
+            origen: { type: string, enum: [real, demo] }
+        pageHeader:
+          type: object
+          required: [equipo, zona]
+          properties:
+            equipo: { type: object, description: Nombre, sistema, procesador, núcleos y RAM. }
+            desde: { $ref: "#/components/schemas/Epoch" }
+            hasta: { $ref: "#/components/schemas/Epoch" }
+            tramo: { type: [integer, "null"] }
+            marca: { type: [string, "null"], description: Nombre de la marca, si el intervalo sale de una. }
+            escaneo: { type: [object, "null"] }
+            zona: { type: string }
+        cifras: { type: array, items: { $ref: "#/components/schemas/Cifra" } }
+        secciones:
+          type: array
+          items:
+            type: object
+            required: [clave]
+            properties:
+              clave: { type: string }
+              tablas: { type: array, items: { type: object } }
+              graficos: { type: array, items: { $ref: "#/components/schemas/Grafico" } }
+              datos: { type: array }
+        noData:
+          type: object
+          description: Solo si no hay datos. `motivo` dice qué falta y `disponibles`, qué hay.
+          required: [motivo]
+          properties:
+            motivo: { type: string, examples: [sin_muestras] }
+            disponibles: { type: object }
+        pageFooter:
+          type: object
+          required: [generado]
+          properties:
+            generado: { $ref: "#/components/schemas/Epoch" }
+
+    Escaneo:
+      type: object
+      required: [id, raiz, inicio, fin, bytes, archivos, sin_permiso]
+      properties:
+        id: { type: integer }
+        raiz: { type: string, examples: [/home/demo] }
+        inicio: { $ref: "#/components/schemas/Epoch" }
+        fin: { $ref: "#/components/schemas/Epoch" }
+        bytes: { type: integer }
+        archivos: { type: integer }
+        sin_permiso: { type: integer, description: Carpetas que no se han podido leer. }
+
+    Progreso:
+      type: object
+      required: [activo, resultado, carpeta, bytes, archivos]
+      properties:
+        activo: { type: boolean }
+        resultado: { type: [string, "null"], enum: [terminado, cancelado, fallido, null] }
+        carpeta: { type: [string, "null"] }
+        bytes: { type: integer }
+        archivos: { type: integer }
+
+    Carpeta:
+      type: object
+      required: [escaneo, ruta, bytes, archivos, filas]
+      properties:
+        escaneo: { $ref: "#/components/schemas/Escaneo" }
+        anterior: { oneOf: [{ $ref: "#/components/schemas/Escaneo" }, { type: "null" }] }
+        ruta: { type: string }
+        bytes: { type: integer }
+        archivos: { type: integer }
+        filas:
+          type: array
+          items:
+            type: object
+            required: [nombre, ruta, bytes, archivos]
+            properties:
+              nombre: { type: string }
+              ruta: { type: string }
+              bytes: { type: integer }
+              archivos: { type: integer }
+              diferencia: { type: [integer, "null"], description: Cambio desde el escaneo anterior, en bytes. }
+        graficos: { type: array, items: { type: object } }

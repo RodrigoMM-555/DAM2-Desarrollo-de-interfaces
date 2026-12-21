@@ -1,0 +1,84 @@
+/* Colores de la marca rocodrigo (los mismos que static/css/marca.css) sobre
+   el tema Material. Material lee estas variables cuando la paleta es «custom».
+   Contraste comprobado: blanco sobre petróleo-900 = 8,3:1; vino-700 sobre
+   blanco = 10,1:1; menta sobre el fondo oscuro de Material > 7:1. */
+
+:root {
+  --md-text-font: Ubuntu, "Segoe UI", Arial, sans-serif;
+  --md-code-font: "Ubuntu Mono", Consolas, monospace;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #20544f;          /* petróleo-900 */
+  --md-primary-fg-color--light: #31817b;
+  --md-primary-fg-color--dark: #172033;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #702b3d;           /* vino-700 */
+  --md-typeset-a-color: #20544f;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #421b29;          /* vino-900, como la cabecera oscura de la app */
+  --md-primary-fg-color--light: #702b3d;
+  --md-primary-fg-color--dark: #2a111a;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #f8cf69;           /* amarillo */
+  --md-typeset-a-color: #8bcfc8;           /* menta */
+}
+
+/* Foco bien visible al navegar con teclado (WCAG 2.4.7). */
+.md-typeset a:focus-visible,
+.md-nav__link:focus-visible,
+.md-search__input:focus-visible {
+  outline: 3px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+/* Material pinta el h1 en gris claro; con el color normal del texto el
+   contraste pasa de ~4,6:1 a más de 15:1. */
+.md-typeset h1 {
+  color: var(--md-default-fg-color);
+}
+
+/* Los enlaces dentro del texto van subrayados: no se distinguen solo por el
+   color (WCAG 1.4.1). Los «#» de los títulos y los botones, no. */
+.md-typeset a:not(.headerlink):not(.md-button) {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+/* Capturas de pantalla: un borde las separa del fondo, sobre todo en el tema oscuro. */
+.md-typeset img[src*="img/"] {
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: .25rem;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Los colores por defecto de Material se quedan en 4,47:1; WCAG AA pide 4,5:1. */
+[data-md-color-scheme="default"] {
+  /* Los cinco tonos de código que Material deja en gris claro: 5,9:1 sobre el fondo del código. */
+  --md-code-hl-comment-color: #5e5e5e;
+  --md-code-hl-generic-color: #5e5e5e;
+  --md-code-hl-operator-color: #5e5e5e;
+  --md-code-hl-punctuation-color: #5e5e5e;
+  --md-code-hl-variable-color: #5e5e5e;
+  --md-footer-fg-color--lighter: rgba(255, 255, 255, .55);
+}
+[data-md-color-scheme="slate"] {
+  --md-code-hl-constant-color: #a497ec;    /* órdenes como source o enable: 5,5:1 */
+  --md-code-hl-number-color: #ef8a7e;      /* números (Material: 4,44:1) */
+}
+
+/* PDF (herramientas/pdf.mjs): pie de página en español, en lugar del «Page N» del
+   plugin print-site. La portada va sin pie. */
+@page {
+  size: A4 portrait;
+  margin: 16mm 15mm 18mm;
+  @bottom-left { content: "Ayuda del Monitor del equipo"; font: 9pt sans-serif; color: #444; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 9pt sans-serif; color: #444; }
+}
+@page :first {
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
